@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/server/db", () => ({ withDb: vi.fn() }));
 
 import { withDb } from "@/server/db";
-import { GET } from "./route";
+import { GET } from "@/app/api/health/db/route";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});

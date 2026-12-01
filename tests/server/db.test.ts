@@ -15,7 +15,7 @@ const MongoClient = vi.hoisted(() =>
 );
 vi.mock("mongodb", () => ({ MongoClient }));
 
-import { connectClient, withDb, type OpenClient } from "./db";
+import { connectClient, withDb, type OpenClient } from "@/server/db";
 
 let client: { db: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 let open: ReturnType<typeof vi.fn>;
