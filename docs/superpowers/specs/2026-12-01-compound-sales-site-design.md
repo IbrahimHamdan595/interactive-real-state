@@ -102,7 +102,11 @@ One domain serves one compound **[call]**, and each compound site is its own dep
 
 - **Three layers per level.** The media layer is `<img>`, the hotspot layer is inline SVG, and the interface layer is HTML.
 - **Keeping hotspots aligned.** The SVG gets `viewBox="0 0 {imageWidth} {imageHeight}"`. The image uses `object-fit: cover` and the SVG uses `preserveAspectRatio="xMidYMid slice"` inside the same box. Polygons then scale and crop exactly like the image, and coordinates are never recalculated.
-- **Transitions.** On tap, the media layer scales toward the tapped polygon's bounding box (a CSS transform, about 600 ms) and cross-fades to the next still. Room switches fade through black. With `prefers-reduced-motion`, every transition is a plain fade.
+- **Transitions (timings from the frontend brief, §5.8; built with Motion).**
+  - **Zoom:** on tap, the media layer scales toward the tapped polygon's bounding box for 900 ms with `cubic-bezier(0.65, 0, 0.35, 1)`, then cross-fades to the next still over 400 ms.
+  - **Room switches:** fade through the ink colour, 250 ms out and 250 ms in.
+  - **Tooltips and hovers:** 150 ms.
+  - **Reduced motion:** with `prefers-reduced-motion`, every zoom becomes a 200 ms fade.
 - **Preloading.** On hover or first tap of a building or floor, start loading the next level's still at the width the screen needs. The cross-fade waits for the image's `decode()` promise, with a spinner after 300 ms.
 - **Portrait phones.** The aerial and the tower are landscape or square renders, so `cover` crops their sides on a portrait screen. The render brief (§9) asks for framing that keeps every building or floor inside the central portrait-safe area. The text lists (building list, floor picker) are the guaranteed path either way.
 - **Pinch and pan** on the cutaway. Pinch and pan transform one wrapper around the image and the SVG together, so the dots stay aligned. Implementation is left to the builder (§13).
@@ -145,7 +149,10 @@ The tooltip shows the floor number, the unit codes on that floor, and the number
 
 ### 5.7 Visual design and copy
 
-- **Design (the user's decision):** start from a ready-made design system in the user's library (`~/.claude/design-md-library`). Pick one at the start of UI work, copy it to the project root as `DESIGN.md`, and adapt its colours, fonts and logo to the developer's brand. This replaces the spec's two-week Figma phase. Take the system's structure and tone only; never reproduce the source brand's name, logo or identity.
+- **Design (the user's decision, 2026-12-01):**
+  - The visual design follows the user's frontend brief (§5.8): an original dark, architectural look with fixed tokens and fonts.
+  - `DESIGN.md` at the project root turns the brief into tokens, a component list and text wireframes. It needs the user's approval before UI building starts.
+  - This replaces both the spec's two-week Figma phase and the earlier ready-made design system choice.
 - **Translations (the user's decision):** Claude translates all text into Arabic. There is no separate native reviewer. The developer's team reads the Arabic when they approve the prototype screens in week 2–3.
 - **Interface text lives in two files,** `messages/en.json` and `messages/ar.json`. Each is one flat list of key and text, with no nesting:
 
@@ -157,6 +164,29 @@ The tooltip shows the floor number, the unit codes on that floor, and the number
   - Components call `useTranslations()` with no namespace and `t('nav_residences')`.
   - Both files must have exactly the same keys. A unit test fails the build when one file has a key the other lacks.
 - **Building and apartment text** (names, descriptions, amenities, landmarks) stays in the database as `{ en, ar }` fields. Claude translates it during content setup, and staff can edit both languages in the admin afterwards.
+
+### 5.8 Frontend brief (binding for the visitor site)
+
+The user's frontend brief, [`docs/frontend-brief.md`](../../frontend-brief.md), is binding for the visitor site. It covers tokens, type, screens, motion, languages, accessibility, performance and working rules. Every plan that touches the visitor site copies the brief's exact values into its Global Constraints.
+
+**Reconciled with this design (the user's answers, 2026-12-01):**
+
+| The brief says | This design does | Why |
+|---|---|---|
+| One building; the site opens on the Tower | A **Compound** screen comes first: the aerial render with one polygon per building. It uses the Tower's components and styling: header, gradients, accent fill at 25%, a tooltip with the building name and available count, and a bottom-sheet building picker on phones. Tapping a building opens its Tower. | The client has several buildings in one compound |
+| Price in USD or "Price on request"; a price-range filter | Every unit shows "Price on request". There is no price filter and no price field in the data. | User's answer |
+| Form: name, phone, date, unit (pre-filled) | Name, phone with country code, preferred date, visit type (on-site or video call). The unit shows as fixed text above the form. | Buyers abroad (§7.2); still 4 fields. User's answer |
+| Mock data: project, floors, unit types, units | The mock file adds buildings (each with its tower render and floors) and the aerial. Unit types belong to a building (§11). Data access stays behind one module, `src/data/`, which Plan 3 switches to MongoDB. | Compound model |
+| Residences list filters: bedrooms, floor range, price range, status | Building, bedrooms, floor range and status | Compound, and no prices |
+| Dependencies: next, react, tailwindcss, motion, next-intl | Those are the UI packages. The server and tooling packages already approved in §10 stay. Any new UI package needs the user's OK first. | Brief rule 5 |
+
+**Placeholders:** until renders arrive, grey 3840×2160 placeholder images with the state name printed on them, including the aerial.
+
+**Working rules for every UI plan, from the brief:**
+- `DESIGN.md` first, then wait for approval.
+- Build order: tokens and layout shell → Compound → Tower → Residence → Room → Enquiry → Residences list → Arabic pass.
+- After each screen, run it at 390 and 1440 px in both languages and fix what you find.
+- Commit after each screen.
 
 ## 6. Admin panel
 
@@ -347,7 +377,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 - **Libraries:**
   - Already chosen: `next`, `react`, `next-intl`, `tailwindcss`, `zod`, `mongodb`, `@opennextjs/cloudflare`, `wrangler`, `aws4fetch`, `jose` (Access JWT), `posthog-js`.
   - Add anything else only with a reason.
-  - No animation library; CSS transitions cover the motion.
+  - `motion` for transitions, drag and the bottom sheets (the user's brief). Any other UI package needs the user's OK first (§5.8).
 
 ## 11. Data model (MongoDB)
 
@@ -409,7 +439,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 |---|---|---|
 | 1 | Discovery: unit list, buildings, layouts, brand. Send the render brief. Verify the user's own Meta business and alert number (once, for every future developer). Move DNS. Create accounts. **Spike: MongoDB from a deployed Worker, with latency measured** | Client signs the unit list and brief; a deployed Worker reads from Atlas |
 | 2 | Prototype: compound → building → residence → room with grey placeholders and hard-coded data, deployed on Workers | A phone on a 3 Mbps throttle completes the flow with no stall |
-| 2–3 | Pick a ready-made design system and adapt its colours, fonts and logo to the developer's brand (about 3–4 days, §5.7) | Client approves the prototype screens in both languages; their team checks the Arabic |
+| 2–3 | Write `DESIGN.md` from the frontend brief (tokens, components, wireframes) and get the user's approval (§5.7, §5.8) | Client approves the prototype screens in both languages; their team checks the Arabic |
 | 3–5 | Back end and admin (developer 1): data, Access and roles, media upload, units table, hotspot editor | A status change in admin shows on the site at once |
 | 3–6 | Viewer engine (developer 2): layers, transitions, preloading, routing, floor picker, filters, reduced motion | All P1 visitor requirements pass on 4 test devices |
 | 6–7 | Leads, alerts, analytics, SEO, Location, final renders. Claude translates the remaining interface and content text into Arabic | A test lead reaches email (and WhatsApp, if Meta approved) within 1 minute |
@@ -438,7 +468,7 @@ Launch includes the buildings whose renders arrived by week 5. The rest go live 
 - English and Arabic only
 - all 3D renders
 - each building has its own layouts
-- a ready-made design system
+- the visual design follows the user's frontend brief (`docs/frontend-brief.md`), reconciled in §5.8
 - Claude translates into two flat files (`en.json`, `ar.json`), with no separate reviewer
 
 **Still to confirm with the developer:**
