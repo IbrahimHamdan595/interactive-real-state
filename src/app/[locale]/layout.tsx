@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
+// Unknown locales fall through to the server-rendered app/not-found.tsx instead of an empty error shell.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
