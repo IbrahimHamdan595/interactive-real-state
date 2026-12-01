@@ -29,3 +29,7 @@ All 10 returned `{"ok":true}`. The MongoDB driver works on Workers with `nodejs_
 Note for Plan 3: the Worker ran in Beirut, while the database is in Frankfurt, so every new connection pays several Beirut–Frankfurt round trips. Cloudflare's Smart Placement (`"placement": { "mode": "smart" }` in `wrangler.jsonc`) runs the Worker near its backend. Try that first, because it's a one-line config change, then re-measure. Build the Durable Object only if the median stays above 600 ms.
 
 workers.dev is still on. Plan 3 turns it off when the custom domain and Cloudflare Access arrive (spec §6.1).
+
+## After the spike
+
+The final review removed `GET /api/health/db`. It was public on workers.dev and opened a new Atlas connection on every request, so anyone looping on it could use up the M0 connection limits that lead inserts will need (spec §2: a lost lead is an anti-goal). Plan 3 re-measures through a probe behind Cloudflare Access (`/api/admin/*`), timing connect, operation and close separately.
