@@ -7,7 +7,7 @@ import type { FloorSummary } from "@/data/types";
 export function FloorIndex({ building, floors, selected }: { building: string; floors: FloorSummary[]; selected?: number }) {
   const t = useTranslations();
   return (
-    <nav aria-label={t("tower_floors")} className="fixed inset-e-12 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center lg:flex">
+    <nav aria-label={t("tower_floors")} className="pointer-events-auto fixed inset-e-12 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center lg:flex">
       <span className="label mb-2 text-muted">{t("tower_floors")}</span>
       {floors.map(({ floor }) => {
         const on = floor.number === selected;

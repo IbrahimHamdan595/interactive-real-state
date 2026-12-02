@@ -40,5 +40,6 @@
   "whatsapp_message_unit": "مرحبًا، أودّ الاستفسار عن سعر الشقة {unit} في الطابق {floor} من {building} ({layout}).",
   "whatsapp_message_type": "مرحبًا، أودّ الاستفسار عن سعر {layout} في {building}.",
   "residence_alt": "{layout}، منظر مقطعي",
-  "residence_details": "تفاصيل الشقة"
+  "residence_details": "تفاصيل الشقة",
+  "stage_loading": "جارٍ تحميل العرض التالي"
 }

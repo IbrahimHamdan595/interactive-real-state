@@ -24,3 +24,16 @@ export function zoomTransform(region: BBox, image: Size, box: Size): { scale: nu
 export function transitionPlan(reducedMotion: boolean): { zoomMs: number; fadeMs: number; ease: [number, number, number, number] } {
   return { zoomMs: reducedMotion ? 0 : 900, fadeMs: reducedMotion ? 200 : 400, ease: [0.65, 0, 0.35, 1] };
 }
+
+// Waits for `work` to settle, calling `slow` once if that takes longer than `noticeMs` (the spinner).
+// Never rejects: a failed decode must not block navigation.
+export async function settle(work: Promise<unknown>, noticeMs: number, slow: () => void): Promise<void> {
+  const timer = setTimeout(slow, noticeMs);
+  try {
+    await work;
+  } catch {
+    // navigate anyway; next/image shows its own state for a broken still
+  } finally {
+    clearTimeout(timer);
+  }
+}

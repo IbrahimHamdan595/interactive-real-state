@@ -40,5 +40,6 @@
   "whatsapp_message_unit": "Hello, I would like to ask about the price of unit {unit} on floor {floor} of {building} ({layout}).",
   "whatsapp_message_type": "Hello, I would like to ask about the price of {layout} in {building}.",
   "residence_alt": "{layout}, cutaway view",
-  "residence_details": "Residence details"
+  "residence_details": "Residence details",
+  "stage_loading": "Loading the next view"
 }

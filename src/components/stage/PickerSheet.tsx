@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { animate, motion, useDragControls, useMotionValue, useReducedMotion } from "motion/react";
 import { Link } from "@/i18n/navigation";
 import { nearestSnap, sheetTravel } from "@/lib/sheet";
+import { takeOverClick } from "./useZoomNavigate";
 
+// A row with both `href` and `onSelect` is a real link whose plain click runs `onSelect` (a zoom or a decode wait first).
 export type PickerRow = { id: string; primary: ReactNode; secondary: ReactNode; href?: string; onSelect?: () => void; onIntent?: () => void };
 
 const PEEK = 120;
@@ -56,7 +58,7 @@ export function PickerSheet({ title, rows, defaultOpen }: { title: string; rows:
       }}
       onDragEnd={(_, info) => snap(nearestSnap(y.get(), info.velocity.y, [0, -travel]))}
       style={{ y }}
-      className="fixed inset-x-0 top-[calc(100dvh-120px)] z-10 flex h-[70dvh] flex-col rounded-t-xs border-t border-line bg-surface lg:hidden"
+      className="pointer-events-auto fixed inset-x-0 top-[calc(100dvh-120px)] z-10 flex h-[70dvh] flex-col rounded-t-xs border-t border-line bg-surface lg:hidden"
     >
       <button
         type="button"
@@ -95,7 +97,13 @@ export function PickerSheet({ title, rows, defaultOpen }: { title: string; rows:
           return (
             <li key={r.id}>
               {r.href ? (
-                <Link href={r.href} onPointerEnter={r.onIntent} onPointerDown={r.onIntent} className={rowClass}>
+                <Link
+                  href={r.href}
+                  onClick={r.onSelect && ((e) => takeOverClick(e, r.onSelect!))}
+                  onPointerEnter={r.onIntent}
+                  onPointerDown={r.onIntent}
+                  className={rowClass}
+                >
                   {inner}
                 </Link>
               ) : (

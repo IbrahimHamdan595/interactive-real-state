@@ -81,17 +81,24 @@ body {
   outline-offset: 2px;
 }
 
-/* Level changes: the stage pair (<ViewTransition name="stage" share="stage-crossfade">) cross-fades after the zoom.
-   The group carries the same duration so a size change (Tower → Residence cutaway) settles with the fade. */
+/* Level changes: the stage pair (<ViewTransition name="stage" share="stage-crossfade">) cross-fades after the zoom,
+   and so does the interface layer ("stage-ui"). Each group carries the same duration so a size change
+   (Tower → Residence cutaway) settles with the fade. */
 ::view-transition-group(.stage-crossfade),
 ::view-transition-old(.stage-crossfade),
 ::view-transition-new(.stage-crossfade) {
   animation-duration: 400ms;
 }
 
+/* Paint order, whatever the DOM order on either page: stage, then the interface, then the header. */
+::view-transition-group(stage-ui) {
+  z-index: 1;
+}
+
 /* The header is the same on every level: no fade, no flash. */
 ::view-transition-group(site-header) {
   animation: none;
+  z-index: 2;
 }
 
 /* Reduced motion: no zoom (transitionPlan), a 200 ms fade and no size morph. */

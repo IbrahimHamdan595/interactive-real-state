@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { transitionPlan, zoomTransform } from "@/lib/zoom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { settle, transitionPlan, zoomTransform } from "@/lib/zoom";
 
 describe("zoomTransform", () => {
   it("centres an already-centred region without moving", () => {
@@ -35,4 +35,39 @@ describe("transitionPlan", () => {
     expect(transitionPlan(false)).toEqual({ zoomMs: 900, fadeMs: 400, ease: [0.65, 0, 0.35, 1] }));
   it("plans a 200 ms fade with no zoom under reduced motion", () =>
     expect(transitionPlan(true)).toEqual({ zoomMs: 0, fadeMs: 200, ease: [0.65, 0, 0.35, 1] }));
+});
+
+describe("settle", () => {
+  afterEach(() => vi.useRealTimers());
+  const after = (ms: number, fail = false) =>
+    new Promise<void>((resolve, reject) => setTimeout(() => (fail ? reject(new Error("decode")) : resolve()), ms));
+
+  it("stays quiet when the wait ends within the notice time", async () => {
+    vi.useFakeTimers();
+    const slow = vi.fn();
+    const done = settle(after(100), 300, slow);
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(slow).not.toHaveBeenCalled();
+  });
+  it("calls slow once when the wait passes the notice time, and resolves when the work does", async () => {
+    vi.useFakeTimers();
+    const slow = vi.fn();
+    let resolved = false;
+    void settle(after(500), 300, slow).then(() => (resolved = true));
+    await vi.advanceTimersByTimeAsync(299);
+    expect(slow).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(slow).toHaveBeenCalledTimes(1);
+    expect(resolved).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(resolved).toBe(true);
+    expect(slow).toHaveBeenCalledTimes(1);
+  });
+  it("resolves even when the work fails, so a failed decode never blocks navigation", async () => {
+    vi.useFakeTimers();
+    const done = settle(after(50, true), 300, () => {});
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(done).resolves.toBeUndefined();
+  });
 });
