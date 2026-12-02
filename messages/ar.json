@@ -29,5 +29,16 @@
   "floor_label": "الطابق {n}",
   "aria_floor": "الطابق {n}، {count, plural, zero {لا شقق متاحة} one {شقة واحدة متاحة} two {شقتان متاحتان} few {# شقق متاحة} many {# شقة متاحة} other {# شقة متاحة}}",
   "tower_all_floors": "كل الطوابق",
-  "tower_alt": "{name}، منظر البرج"
+  "tower_alt": "{name}، منظر البرج",
+  "back_to_building": "{building}",
+  "floor_unit": "الطابق {floor} · <ltr>{unit}</ltr>",
+  "stat_beds": "غرف النوم",
+  "stat_baths": "الحمّامات",
+  "stat_area": "المساحة",
+  "unit_sqm": "{area} m²",
+  "rooms_heading": "الغرف",
+  "whatsapp_message_unit": "مرحبًا، أودّ الاستفسار عن سعر الشقة {unit} في الطابق {floor} من {building} ({layout}).",
+  "whatsapp_message_type": "مرحبًا، أودّ الاستفسار عن سعر {layout} في {building}.",
+  "residence_alt": "{layout}، منظر مقطعي",
+  "residence_details": "تفاصيل الشقة"
 }

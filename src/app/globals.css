@@ -21,6 +21,15 @@
   --text-display-lg--line-height: 1.1;
   --text-display-xl: 64px;
   --text-display-xl--line-height: 1.05;
+
+  /* Room dots: a slow ring that grows and fades. Stopped under reduced motion (motion-reduce:hidden). */
+  --animate-dot-pulse: dot-pulse 2.4s ease-out infinite;
+  @keyframes dot-pulse {
+    to {
+      scale: 1.6;
+      opacity: 0;
+    }
+  }
 }
 
 /* next/font sets --font-cormorant etc. on <html>; alias them so the tokens never collide with the loader's variables. */
