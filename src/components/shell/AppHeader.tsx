@@ -18,7 +18,7 @@ export function AppHeader({ projectName }: { projectName: string }) {
       style={{ viewTransitionName: "site-header" }}
       className="absolute inset-x-0 top-0 z-20 flex h-14 items-center gap-4 px-4 lg:h-18 lg:px-12"
     >
-      <Link href="/" className="me-auto min-w-0">
+      <Link href="/" className="me-auto flex min-h-11 min-w-0 items-center">
         <LogoPlaceholder name={projectName} />
       </Link>
       <nav className="hidden items-center gap-8 lg:flex">

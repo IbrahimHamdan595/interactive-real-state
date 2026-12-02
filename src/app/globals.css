@@ -22,8 +22,8 @@
 
 /* next/font sets --font-cormorant etc. on <html>; alias them so the tokens never collide with the loader's variables. */
 @theme inline {
-  --font-display: var(--font-cormorant), Georgia, serif;
-  --font-ui: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), var(--font-plex-arabic), Georgia, serif;
+  --font-ui: var(--font-inter), var(--font-plex-arabic), system-ui, sans-serif;
   --font-arabic: var(--font-plex-arabic), system-ui, sans-serif;
 }
 
