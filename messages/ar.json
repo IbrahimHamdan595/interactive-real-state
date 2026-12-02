@@ -41,5 +41,9 @@
   "whatsapp_message_type": "مرحبًا، أودّ الاستفسار عن سعر {layout} في {building}.",
   "residence_alt": "{layout}، منظر مقطعي",
   "residence_details": "تفاصيل الشقة",
-  "stage_loading": "جارٍ تحميل العرض التالي"
+  "stage_loading": "جارٍ تحميل العرض التالي",
+  "room_counter": "{current} / {total}",
+  "room_prev": "الغرفة السابقة",
+  "room_next": "الغرفة التالية",
+  "back_to_residence": "{unit, select, none {الشقة} other {الشقة <ltr>{unit}</ltr>}}"
 }

@@ -90,6 +90,20 @@ body {
   animation-duration: 400ms;
 }
 
+/* Room changes pass through ink: the old still fades out over 250 ms, the new one fades in over the next 250 ms,
+   and the html background (ink) shows in between. */
+::view-transition-group(.room-fade) {
+  animation-duration: 500ms;
+}
+::view-transition-old(.room-fade),
+::view-transition-new(.room-fade) {
+  animation-duration: 250ms;
+}
+::view-transition-new(.room-fade) {
+  animation-delay: 250ms;
+  animation-fill-mode: backwards;
+}
+
 /* Paint order, whatever the DOM order on either page: stage, then the interface, then the header. */
 ::view-transition-group(stage-ui) {
   z-index: 1;
@@ -108,7 +122,14 @@ body {
   ::view-transition-new(.stage-crossfade) {
     animation-duration: 200ms;
   }
-  ::view-transition-group(.stage-crossfade) {
+  ::view-transition-group(.stage-crossfade),
+  ::view-transition-group(.room-fade) {
     animation-name: none;
+  }
+  /* A plain 200 ms fade: both stills overlap, no pass through ink. */
+  ::view-transition-old(.room-fade),
+  ::view-transition-new(.room-fade) {
+    animation-duration: 200ms;
+    animation-delay: 0s;
   }
 }

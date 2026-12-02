@@ -2,16 +2,18 @@
 
 import { createContext, use, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Link } from "@/i18n/navigation";
-import type { L10n, UnitType } from "@/data/types";
+import { takeOverClick, useZoomNavigate } from "@/components/stage/useZoomNavigate";
+import type { L10n, Render, UnitType } from "@/data/types";
 
 // x and y are the dot's position as percentages of the cutaway's pixel size.
-type RoomLink = { slug: string; name: string; href: string; x: number; y: number };
+type RoomLink = { slug: string; name: string; href: string; image: Render; x: number; y: number };
 
 // `unit` is a code already matched to this residence (unitForResidence); anything else is dropped.
 export const roomLinks = (building: string, type: UnitType, locale: keyof L10n, unit?: string): RoomLink[] =>
   type.rooms.map((r) => ({
     slug: r.slug,
     name: r.name[locale],
+    image: r.image,
     href: `/b/${building}/residence/${type.slug}/${r.slug}${unit ? `?unit=${unit}` : ""}`,
     x: (r.dotX / type.cutaway.width) * 100,
     y: (r.dotY / type.cutaway.height) * 100,
@@ -46,11 +48,14 @@ export function RoomDots({ rooms }: { rooms: RoomLink[] }) {
 
 function Dot({ room }: { room: RoomLink }) {
   const { active, handlers } = useHighlight(room.slug);
+  const { intent, go } = useZoomNavigate();
   return (
     <Link
       href={room.href}
       aria-label={room.name}
       {...handlers}
+      onPointerDown={() => intent(room.href, room.image)}
+      onClick={(e) => takeOverClick(e, () => go(room.href, null, room.image))}
       // --zoom comes from PinchPanStage: the dot keeps its size while the cutaway scales.
       style={{ left: `${room.x}%`, top: `${room.y}%`, scale: "calc(1 / var(--zoom, 1))" }}
       className="absolute grid size-11 -translate-1/2 place-items-center rounded-full"
@@ -79,11 +84,14 @@ export function RoomList({ rooms }: { rooms: RoomLink[] }) {
 
 function Row({ room }: { room: RoomLink }) {
   const { active, handlers } = useHighlight(room.slug);
+  const { intent, go } = useZoomNavigate();
   return (
     <li>
       <Link
         href={room.href}
         {...handlers}
+        onPointerDown={() => intent(room.href, room.image)}
+        onClick={(e) => takeOverClick(e, () => go(room.href, null, room.image))}
         className={`flex min-h-14 items-center gap-4 border-t border-line transition-colors duration-150 ${active ? "text-text" : "text-muted"}`}
       >
         {room.name}
