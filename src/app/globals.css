@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #0e1420;
+  --color-surface: #151c2b;
+  --color-line: #2a3347;
+  --color-text: #f4f1ea;
+  --color-muted: #9aa3b2;
+  --color-accent: #c8a46a;
+  --color-status-available: #4caf7a;
+  --color-status-reserved: #d9a441;
+  --color-status-sold: #8a8f99;
+
+  --text-label: 12px;
+  --text-small: 14px;
+  --text-body: 16px;
+  --text-lead: 20px;
+  --text-display-md: 28px;
+  --text-display-lg: 40px;
+  --text-display-xl: 64px;
 }
 
+/* next/font sets --font-cormorant etc. on <html>; alias them so the tokens never collide with the loader's variables. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-ui: var(--font-inter), system-ui, sans-serif;
+  --font-arabic: var(--font-plex-arabic), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+}
+
+:lang(ar) body {
+  font-family: var(--font-arabic);
+  line-height: 1.7;
+}
+
+@utility label {
+  font-size: var(--text-label);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  &:lang(ar) {
+    font-family: var(--font-arabic);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  &:lang(ar) {
+    font-family: var(--font-arabic);
+    font-weight: 600;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
