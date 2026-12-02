@@ -80,3 +80,28 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* Level changes: the stage pair (<ViewTransition name="stage" share="stage-crossfade">) cross-fades after the zoom.
+   The group carries the same duration so a size change (Tower → Residence cutaway) settles with the fade. */
+::view-transition-group(.stage-crossfade),
+::view-transition-old(.stage-crossfade),
+::view-transition-new(.stage-crossfade) {
+  animation-duration: 400ms;
+}
+
+/* The header is the same on every level: no fade, no flash. */
+::view-transition-group(site-header) {
+  animation: none;
+}
+
+/* Reduced motion: no zoom (transitionPlan), a 200 ms fade and no size morph. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.stage-crossfade),
+  ::view-transition-old(.stage-crossfade),
+  ::view-transition-new(.stage-crossfade) {
+    animation-duration: 200ms;
+  }
+  ::view-transition-group(.stage-crossfade) {
+    animation-name: none;
+  }
+}

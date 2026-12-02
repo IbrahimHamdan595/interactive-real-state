@@ -5,7 +5,7 @@ import { animate, motion, useDragControls, useMotionValue, useReducedMotion } fr
 import { Link } from "@/i18n/navigation";
 import { nearestSnap, sheetTravel } from "@/lib/sheet";
 
-export type PickerRow = { id: string; primary: ReactNode; secondary: ReactNode; href?: string; onSelect?: () => void };
+export type PickerRow = { id: string; primary: ReactNode; secondary: ReactNode; href?: string; onSelect?: () => void; onIntent?: () => void };
 
 const PEEK = 120;
 const rowClass = "flex h-14 w-full items-center gap-4 border-t border-line text-start";
@@ -95,11 +95,11 @@ export function PickerSheet({ title, rows, defaultOpen }: { title: string; rows:
           return (
             <li key={r.id}>
               {r.href ? (
-                <Link href={r.href} className={rowClass}>
+                <Link href={r.href} onPointerEnter={r.onIntent} onPointerDown={r.onIntent} className={rowClass}>
                   {inner}
                 </Link>
               ) : (
-                <button type="button" onClick={r.onSelect} className={rowClass}>
+                <button type="button" onClick={r.onSelect} onPointerEnter={r.onIntent} onPointerDown={r.onIntent} className={rowClass}>
                   {inner}
                 </button>
               )}

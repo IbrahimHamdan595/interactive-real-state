@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, Inter, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { StageProvider } from "@/components/stage/Stage";
 import { getProject } from "@/data";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -29,7 +30,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
       <body className="relative min-h-full flex flex-col">
         <NextIntlClientProvider>
           <AppHeader projectName={project.name} />
-          {children}
+          <StageProvider>{children}</StageProvider>
         </NextIntlClientProvider>
       </body>
     </html>

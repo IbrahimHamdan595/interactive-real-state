@@ -25,7 +25,10 @@ export async function listFloorSummaries(building: string): Promise<FloorSummary
       const us = units
         .filter((u) => u.building === building && u.floor === floor.number)
         .sort((x, y) => x.code.localeCompare(y.code))
-        .map((u) => ({ ...u, typeName: unitTypes.find((t) => t.slug === u.type)!.name }));
+        .map((u) => {
+          const t = unitTypes.find((x) => x.slug === u.type)!;
+          return { ...u, typeName: t.name, cutaway: t.cutaway }; // cutaway: unit rows preload it on hover
+        });
       return { floor, units: us, available: us.filter((u) => u.status === "available").length };
     });
 }

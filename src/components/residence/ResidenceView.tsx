@@ -1,9 +1,11 @@
 "use client";
 
+import { ViewTransition } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import type { Building, L10n, Project, Unit, UnitType } from "@/data/types";
 import { BackLink } from "@/components/ui/BackLink";
+import { CUTAWAY_SIZES } from "@/components/stage/useZoomNavigate";
 import { DraggableSheet } from "./DraggableSheet";
 import { PinchPanStage } from "./PinchPanStage";
 import { ResidenceCard } from "./ResidenceCard";
@@ -33,18 +35,21 @@ export function ResidenceView({
           <div className="px-4 lg:px-0">
             <BackLink href={`/b/${building.slug}`} label={t("back_to_building", { building: building.name[locale] })} />
           </div>
-          <PinchPanStage width={cutaway.width} height={cutaway.height} className="h-[55dvh] lg:h-auto lg:flex-1">
-            <Image
-              src={cutaway.src}
-              alt={t("residence_alt", { layout })}
-              fill
-              sizes="(min-width: 1024px) 60vw, 100vw"
-              preload
-              draggable={false}
-              className="object-contain"
-            />
-            <RoomDots rooms={roomLinks(building.slug, type, locale, unit?.code)} />
-          </PinchPanStage>
+          {/* Pairs with the tower's Stage, so Tower → Residence cross-fades (the transform stays on PinchPanStage's inner box). */}
+          <ViewTransition name="stage" share="stage-crossfade" default="none">
+            <PinchPanStage width={cutaway.width} height={cutaway.height} className="h-[55dvh] lg:h-auto lg:flex-1">
+              <Image
+                src={cutaway.src}
+                alt={t("residence_alt", { layout })}
+                fill
+                sizes={CUTAWAY_SIZES}
+                preload
+                draggable={false}
+                className="object-contain"
+              />
+              <RoomDots rooms={roomLinks(building.slug, type, locale, unit?.code)} />
+            </PinchPanStage>
+          </ViewTransition>
         </div>
         <DraggableSheet label={t("residence_details")} className="lg:self-center lg:max-h-full lg:rounded-xs lg:border">
           <ResidenceCard building={building} type={type} unit={unit} project={project} />

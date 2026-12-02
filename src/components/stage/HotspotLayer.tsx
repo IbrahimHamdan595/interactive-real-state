@@ -43,7 +43,10 @@ export function HotspotLayer({
     });
   };
   const hide = (id: string) => setTip((t) => (t?.id === id ? { ...t, open: false } : t));
-  const activate = (r: Region) => onActivate(r.id, pathBBox(r.d));
+  const activate = (r: Region) => {
+    setTip(null); // the tooltip sits in the zooming layer; drop it before the zoom
+    onActivate(r.id, pathBBox(r.d));
+  };
   const tipRegion = tip && regions.find((r) => r.id === tip.id);
 
   return (
@@ -62,7 +65,7 @@ export function HotspotLayer({
             tabIndex={0}
             aria-label={r.ariaLabel}
             vectorEffect="non-scaling-stroke"
-            className={`cursor-pointer transition-[fill,stroke] duration-150 hover:fill-accent/25 hover:stroke-accent focus-visible:fill-accent/25 focus-visible:stroke-accent ${rest(r.id === activeId, r.comingSoon)}`}
+            className={`cursor-pointer transition-[fill,stroke] duration-150 not-focus-visible:outline-none hover:fill-accent/25 hover:stroke-accent focus-visible:fill-accent/25 focus-visible:stroke-accent ${rest(r.id === activeId, r.comingSoon)}`}
             onClick={() => activate(r)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
