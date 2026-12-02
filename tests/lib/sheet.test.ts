@@ -1,0 +1,9 @@
+import { describe, expect, it } from "vitest";
+import { nearestSnap } from "@/lib/sheet";
+
+describe("nearestSnap", () => {
+  it("stays closed when released near the bottom", () => expect(nearestSnap(10, 0, [0, -300, -600])).toBe(0));
+  it("snaps to the closest point", () => expect(nearestSnap(-280, 0, [0, -300, -600])).toBe(-300));
+  it("follows a fast flick upward", () => expect(nearestSnap(-100, -800, [0, -300, -600])).toBe(-300));
+  it("follows a fast flick downward", () => expect(nearestSnap(-500, 900, [0, -300, -600])).toBe(-300));
+});

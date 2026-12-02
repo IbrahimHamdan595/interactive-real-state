@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import type { L10n } from "@/data/types";
 import { Link } from "@/i18n/navigation";
 import { buttonClass } from "@/components/ui/button";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -11,7 +12,7 @@ const links = [
   { href: "/location", key: "nav_location" },
 ] as const;
 
-export function AppHeader({ projectName }: { projectName: string }) {
+export function AppHeader({ projectName }: { projectName: L10n }) {
   const t = useTranslations();
   return (
     <header

@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, Inter, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { AppHeader } from "@/components/shell/AppHeader";
+import { getProject } from "@/data";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -21,12 +22,13 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  const project = await getProject();
 
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={`h-full antialiased ${display.variable} ${ui.variable} ${arabic.variable}`}>
       <body className="relative min-h-full flex flex-col">
         <NextIntlClientProvider>
-          <AppHeader projectName="Sample Compound" />
+          <AppHeader projectName={project.name} />
           {children}
         </NextIntlClientProvider>
       </body>

@@ -1,15 +1,16 @@
-import { use } from "react";
-import { useTranslations } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
+import { availableCount, getProject, listBuildings } from "@/data";
+import { CompoundView } from "@/components/compound/CompoundView";
 
-export default function HomePage({ params }: PageProps<"/[locale]">) {
-  const { locale } = use(params);
+export default async function CompoundPage({ params }: PageProps<"/[locale]">) {
+  const { locale } = await params;
   setRequestLocale(locale);
-  const t = useTranslations();
+  const [project, buildings] = await Promise.all([getProject(), listBuildings()]);
+  const available = Object.fromEntries(await Promise.all(buildings.map(async (b) => [b.slug, await availableCount(b.slug)])));
 
   return (
-    <main className="flex flex-1 items-center justify-center">
-      <h1 className="text-3xl">{t("home_heading")}</h1>
+    <main className="flex-1">
+      <CompoundView project={project} buildings={buildings} available={available} />
     </main>
   );
 }

@@ -16,8 +16,11 @@
   --text-body: 16px;
   --text-lead: 20px;
   --text-display-md: 28px;
+  --text-display-md--line-height: 1.15;
   --text-display-lg: 40px;
+  --text-display-lg--line-height: 1.1;
   --text-display-xl: 64px;
+  --text-display-xl--line-height: 1.05;
 }
 
 /* next/font sets --font-cormorant etc. on <html>; alias them so the tokens never collide with the loader's variables. */
