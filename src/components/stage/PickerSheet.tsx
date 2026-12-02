@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { animate, motion, useDragControls, useMotionValue, useReducedMotion } from "motion/react";
 import { Link } from "@/i18n/navigation";
-import { nearestSnap } from "@/lib/sheet";
+import { nearestSnap, sheetTravel } from "@/lib/sheet";
 
 export type PickerRow = { id: string; primary: ReactNode; secondary: ReactNode; href?: string; onSelect?: () => void };
 
@@ -24,7 +24,8 @@ export function PickerSheet({ title, rows }: { title: string; rows: PickerRow[] 
 
   useEffect(() => {
     const ro = new ResizeObserver(([entry]) => {
-      const t = (entry.target as HTMLElement).offsetHeight - PEEK;
+      const t = sheetTravel((entry.target as HTMLElement).offsetHeight, PEEK);
+      if (t === null) return;
       setTravel(t);
       if (y.get() < 0) y.set(-t);
     });
