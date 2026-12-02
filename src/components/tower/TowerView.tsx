@@ -47,7 +47,12 @@ export function TowerView({ building, floors, selected }: { building: Building; 
         ...current.units.map((u) => ({
           id: u.code,
           primary: <Ltr>{u.code}</Ltr>,
-          secondary: <StatusLabel status={u.status} />,
+          secondary: (
+            <span className="flex items-center gap-3">
+              {u.typeName[locale]}
+              <StatusLabel status={u.status} />
+            </span>
+          ),
           href: unitHref(building.slug, u),
         })),
         { id: "all", primary: t("tower_all_floors"), secondary: null, href: `/b/${building.slug}` },

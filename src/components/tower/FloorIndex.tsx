@@ -17,7 +17,7 @@ export function FloorIndex({ building, floors, selected }: { building: string; f
             href={`/b/${building}/floor/${floor.number}`}
             aria-current={on ? "page" : undefined}
             aria-label={t("floor_label", { n: floor.number })}
-            className={`flex h-9 min-w-11 items-center justify-center rounded-xs text-small ${on ? "border border-accent text-accent" : "text-text hover:text-accent"}`}
+            className={`flex h-11 min-w-11 items-center justify-center rounded-xs text-small ${on ? "border border-accent text-accent" : "text-text hover:text-accent"}`}
           >
             <Ltr>{floor.number}</Ltr>
           </Link>
