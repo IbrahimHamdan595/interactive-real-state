@@ -12,14 +12,15 @@ const rowClass = "flex h-14 w-full items-center gap-4 border-t border-line text-
 
 // The phone's primary control: peeks 120 px above the bottom edge, drags up to 70% of the viewport.
 // y is the offset from peek: 0 at peek, -travel when open.
-export function PickerSheet({ title, rows }: { title: string; rows: PickerRow[] }) {
+export function PickerSheet({ title, rows, defaultOpen }: { title: string; rows: PickerRow[]; defaultOpen?: boolean }) {
   const sheet = useRef<HTMLElement>(null);
   const dragged = useRef(false);
+  const opened = useRef(false); // defaultOpen applies to the first measure only
   const y = useMotionValue(0);
   const controls = useDragControls();
   const reduce = useReducedMotion();
   const [travel, setTravel] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!defaultOpen);
   const listId = useId();
 
   useEffect(() => {
@@ -28,10 +29,12 @@ export function PickerSheet({ title, rows }: { title: string; rows: PickerRow[] 
       if (t === null) return;
       setTravel(t);
       if (y.get() < 0) y.set(-t);
+      else if (defaultOpen && !opened.current) y.set(-t);
+      opened.current = true;
     });
     ro.observe(sheet.current!);
     return () => ro.disconnect();
-  }, [y]);
+  }, [y, defaultOpen]);
 
   const snap = (to: number) => {
     setOpen(to < 0);

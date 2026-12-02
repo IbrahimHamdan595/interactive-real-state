@@ -23,5 +23,11 @@
   "whatsapp_us": "WhatsApp us",
   "status_available": "Available",
   "status_reserved": "Reserved",
-  "status_sold": "Sold"
+  "status_sold": "Sold",
+  "back_to_compound": "Compound",
+  "tower_floors": "Floors",
+  "floor_label": "Floor {n}",
+  "aria_floor": "Floor {n}, {count, plural, =0 {no units} one {# unit} other {# units}} available",
+  "tower_all_floors": "All floors",
+  "tower_alt": "{name}, tower view"
 }

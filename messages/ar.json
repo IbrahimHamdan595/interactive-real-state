@@ -23,5 +23,11 @@
   "whatsapp_us": "راسلنا عبر واتساب",
   "status_available": "متاحة",
   "status_reserved": "محجوزة",
-  "status_sold": "مُباعة"
+  "status_sold": "مُباعة",
+  "back_to_compound": "المجمّع",
+  "tower_floors": "الطوابق",
+  "floor_label": "الطابق {n}",
+  "aria_floor": "الطابق {n}، {count, plural, zero {لا شقق متاحة} one {شقة واحدة متاحة} two {شقتان متاحتان} few {# شقق متاحة} many {# شقة متاحة} other {# شقة متاحة}}",
+  "tower_all_floors": "كل الطوابق",
+  "tower_alt": "{name}، منظر البرج"
 }
