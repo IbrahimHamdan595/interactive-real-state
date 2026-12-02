@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/", destination: "/en", permanent: false }];
   },
+  images: { formats: ["image/avif", "image/webp"], deviceSizes: [960, 1920, 3840] },
   turbopack: {
     rules: {
       "*.css": {

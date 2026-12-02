@@ -1,0 +1,12 @@
+export type L10n = { en: string; ar: string };
+export type Status = "available" | "reserved" | "sold";
+export type Render = { src: string; width: number; height: number };
+export type Project = { slug: string; name: L10n; city: L10n; description: L10n; whatsappNumber: string; aerial: Render; buildingPaths: { building: string; d: string }[] };
+export type Floor = { number: number; d: string };
+export type Building = { slug: string; name: L10n; published: boolean; sortOrder: number; tower: Render | null; floors: Floor[] };
+export type Room = { slug: string; name: L10n; image: Render; dotX: number; dotY: number };
+export type UnitType = { slug: string; building: string; name: L10n; bedrooms: number; baths: number; areaSqm: number; description: L10n; cutaway: Render; rooms: Room[] };
+export type Unit = { code: string; building: string; floor: number; type: string; status: Status };
+export type UnitRow = Unit & { buildingName: L10n; typeName: L10n; bedrooms: number; baths: number; areaSqm: number };
+export type UnitFilter = { building?: string; bedrooms?: number; floorMin?: number; floorMax?: number; status?: Status };
+export type FloorSummary = { floor: Floor; units: (Unit & { typeName: L10n })[]; available: number };

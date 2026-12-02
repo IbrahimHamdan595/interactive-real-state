@@ -6,5 +6,6 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "compound-site" }],
+  "images": { "binding": "IMAGES" },
   "vars": { "MONGODB_DB": "compound_dev" }
 }
