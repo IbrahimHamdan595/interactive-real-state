@@ -1,31 +1,31 @@
+"use client";
+
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
 import { buttonClass } from "@/components/ui/button";
+import { EnquiryPanel } from "@/components/enquiry/EnquiryPanel";
 import { whatsappHref } from "@/lib/whatsapp";
 
 type Props = {
   whatsappText: string;
   whatsappNumber: string;
-  // Feeds the EnquiryPanel in Task 8; until then Book a Visit links to /visit.
   enquiry: { unitCode?: string; summary: string };
 };
 
-export function ActionPair({ whatsappText, whatsappNumber }: Props) {
+export function ActionPair({ whatsappText, whatsappNumber, enquiry }: Props) {
   const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const href = whatsappHref(whatsappNumber, whatsappText);
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Link href="/visit" className={buttonClass("primary")}>
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={buttonClass("primary")}>
         {t("nav_book_visit")}
-      </Link>
+      </button>
       {/* WhatsApp leads on phones, where most buyers start the conversation. */}
-      <a
-        href={whatsappHref(whatsappNumber, whatsappText)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={buttonClass("outline", "max-lg:order-first")}
-      >
+      <a href={href} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "max-lg:order-first")}>
         {t("whatsapp_us")}
       </a>
+      <EnquiryPanel open={open} onClose={() => setOpen(false)} unitCode={enquiry.unitCode} summary={enquiry.summary} whatsappHref={href} />
     </div>
   );
 }
