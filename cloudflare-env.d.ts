@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20261129.1 2026-06-01 global_fetch_strictly_public,nodejs_compat
 interface __BaseEnv_CloudflareEnv {
 	ASSETS: Fetcher;
-	MONGODB_DB: "compound_dev";
+	MONGODB_DB: "compound-dev";
 	MONGODB_URI: string;
 	WORKER_SELF_REFERENCE: Service<typeof import("./.open-next/worker").default>;
 }

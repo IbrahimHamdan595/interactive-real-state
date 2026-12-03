@@ -23,7 +23,7 @@ const run = <T>(fn: (db: Db) => Promise<T>) => withDb(fn, open as unknown as Ope
 
 beforeEach(() => {
   env.MONGODB_URI = "mongodb+srv://u:p@h/";
-  env.MONGODB_DB = "compound_dev";
+  env.MONGODB_DB = "compound-dev";
   client = { db: vi.fn((name: string) => ({ name })), close: vi.fn(async () => {}) };
   open = vi.fn(async () => client);
   MongoClient.mockClear();
@@ -45,7 +45,7 @@ it("closes the client when fn throws, and rethrows", async () => {
 
 it("uses the database named by MONGODB_DB", async () => {
   await run(async (db) => db);
-  expect(client.db).toHaveBeenCalledWith("compound_dev");
+  expect(client.db).toHaveBeenCalledWith("compound-dev");
 });
 
 it("opens a separate client for each concurrent call", async () => {

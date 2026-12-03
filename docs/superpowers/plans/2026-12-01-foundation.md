@@ -273,7 +273,7 @@ git commit -m "feat: English and Arabic routes from two flat message files"
 - Create: `src/app/api/health/db/route.ts`
 - Test: `src/app/api/health/db/route.test.ts`
 - Create: `.dev.vars.example`
-- Modify: `wrangler.jsonc` (add `"vars": { "MONGODB_DB": "compound_dev" }`)
+- Modify: `wrangler.jsonc` (add `"vars": { "MONGODB_DB": "compound-dev" }`)
 - Regenerate: `cloudflare-env.d.ts` (`npm run cf-typegen`)
 
 **Interfaces:**
@@ -287,7 +287,7 @@ git commit -m "feat: English and Arabic routes from two flat message files"
 - [ ] **Step 1: [USER] Create the Atlas database**
 
 1. Create an Atlas project and cluster in Frankfurt (AWS `eu-central-1`). A free cluster is fine for the spike. Production moves to a tier with backups (spec §10).
-2. Create a database user with `readWrite` on `compound_dev` only.
+2. Create a database user with `readWrite` on `compound-dev` only.
 3. Set Network Access to `0.0.0.0/0`, because Workers have no fixed outbound IPs (spec §10).
 4. Copy the connection string into `.dev.vars` as `MONGODB_URI=...`.
 
@@ -298,7 +298,7 @@ The implementer creates `.dev.vars.example` with `MONGODB_URI=mongodb+srv://USER
 Run: `npm i mongodb`
 
 `src/server/db.test.ts`:
-- `vi.mock('@opennextjs/cloudflare', …)` returns `getCloudflareContext: () => ({ env })`. Each test resets `env` to `{ MONGODB_URI: 'mongodb+srv://u:p@h/', MONGODB_DB: 'compound_dev' }`.
+- `vi.mock('@opennextjs/cloudflare', …)` returns `getCloudflareContext: () => ({ env })`. Each test resets `env` to `{ MONGODB_URI: 'mongodb+srv://u:p@h/', MONGODB_DB: 'compound-dev' }`.
 - A fake `open` returns `{ db: vi.fn((name) => ({ name })), close: vi.fn(async () => {}) }`.
 
 ```ts
@@ -312,7 +312,7 @@ it('closes the client when fn throws, and rethrows', async () => {
 });
 it('uses the database named by MONGODB_DB', async () => {
   await withDb(async (db) => db, open);
-  expect(client.db).toHaveBeenCalledWith('compound_dev');
+  expect(client.db).toHaveBeenCalledWith('compound-dev');
 });
 it('opens a separate client for each concurrent call', async () => {
   await Promise.all([withDb(async () => 1, open), withDb(async () => 2, open)]);

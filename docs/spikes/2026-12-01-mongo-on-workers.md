@@ -1,7 +1,7 @@
 # Spike: MongoDB Atlas from Cloudflare Workers
 
 - **Date:** 2026-12-01
-- **Atlas:** free M0 cluster, AWS Frankfurt (`eu-central-1`), database `compound_dev`, user `compound-app` (readWrite on `compound_dev` only)
+- **Atlas:** free M0 cluster, AWS Frankfurt (`eu-central-1`), database `compound-dev`, user `compound-app` (readWrite on `compound-dev` only)
 - **Worker:** `compound-site` on workers.dev, served from Cloudflare's Beirut location (`cf-ray …-BEY`)
 - **Requests from:** the development machine, 10 requests 2 s apart to `GET /api/health/db`
 - **What `ms` measures:** inside the Worker, opening a new client (SRV lookup, TCP, TLS, auth), a `ping`, and closing. That's one full `withDb` call.

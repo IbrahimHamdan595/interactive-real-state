@@ -166,11 +166,11 @@ it("adds no Mongo-only fields", () => {
   - It upserts every document with `replaceOne({key}, doc, { upsert: true })`, so it is idempotent, and creates the four unique indexes.
   - It prints only counts.
   - It refuses to run if `MONGODB_DB` is missing, printing "MONGODB_DB is not set".
-  - `MONGODB_DB` comes from `wrangler.jsonc` vars, so pass it on the command line: `MONGODB_DB=compound_dev node --env-file=.dev.vars scripts/seed.ts`.
+  - `MONGODB_DB` comes from `wrangler.jsonc` vars, so pass it on the command line: `MONGODB_DB=compound-dev node --env-file=.dev.vars scripts/seed.ts`.
 
 - [ ] **Step 4: Seed Atlas**
 
-Run: `MONGODB_DB=compound_dev node --env-file=.dev.vars scripts/seed.ts` twice.
+Run: `MONGODB_DB=compound-dev node --env-file=.dev.vars scripts/seed.ts` twice.
 Expected: both runs print `projects 1, buildings 3, unitTypes 4, units 28`. The second run changes nothing (idempotent).
 
 - [ ] **Step 5: Commit:** `feat: seed the MongoDB catalog from the mock`

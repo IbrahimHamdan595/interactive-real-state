@@ -14,5 +14,5 @@
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "compound-site-tags", "database_id": "6dca7eb7-98d2-4066-89ce-54f4d18f4036" }
   ],
   "images": { "binding": "IMAGES" },
-  "vars": { "MONGODB_DB": "compound_dev" }
+  "vars": { "MONGODB_DB": "compound-dev" }
 }
