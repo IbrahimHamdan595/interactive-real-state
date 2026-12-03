@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { submitEnquiry, type EnquiryResult } from "@/data/enquiry";
-import { COUNTRY_CODES, dateWindow, validateEnquiry, type EnquiryField } from "@/lib/enquiry";
+import { COUNTRY_CODES, dateWindow, splitCodes, validateEnquiry, type EnquiryField } from "@/lib/enquiry";
 import { buttonClass } from "@/components/ui/button";
 import { Ltr } from "@/components/ui/Ltr";
 
@@ -32,6 +32,14 @@ function read(form: HTMLFormElement) {
   return { name: s("name"), countryCode: s("countryCode"), phone: s("phone"), date: s("date"), visitType: s("visitType"), unit: s("unit") };
 }
 
+function Summary({ text, className }: { text: string; className?: string }) {
+  return (
+    <p className={className}>
+      {splitCodes(text).map((p, i) => (p.ltr ? <Ltr key={i}>{p.text}</Ltr> : p.text))}
+    </p>
+  );
+}
+
 export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; summary?: string; whatsappHref: string }) {
   const t = useTranslations();
   const uid = useId();
@@ -44,6 +52,12 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
     if (state.status === "invalid") setErrs(state.errors);
   }
   // The window depends on the visitor's day, so it is set after mount, never baked into the static page.
+  const formRef = useRef<HTMLFormElement>(null);
+  // A server rejection moves focus to the first bad field, so screen readers hear its error.
+  useEffect(() => {
+    if (state.status !== "invalid") return;
+    formRef.current?.querySelector<HTMLElement>(`[name="${state.errors[0]}"]`)?.focus();
+  }, [state]);
   const dateRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const { min, max } = dateWindow(new Date());
@@ -60,7 +74,7 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
     return (
       <div role="status" className="flex flex-col gap-6">
         <h2 className="display text-display-md">{t.rich("enquiry_success", { unit: state.unit ?? "none", ltr: (c) => <Ltr>{c}</Ltr> })}</h2>
-        {summary && <p dir="auto" className="text-muted">{summary}</p>}
+        {summary && <Summary text={summary} className="text-muted" />}
         <p>
           <span className="label block text-muted">{t("field_date")}</span>
           <Ltr>{state.date}</Ltr>
@@ -98,16 +112,19 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
   return (
     <div className="flex flex-col gap-6">
       {state.status === "unavailable" && (
-        <p role="alert" className="border-s-2 border-status-reserved ps-2">
-          {t("enquiry_unavailable")}
-        </p>
+        <>
+          <p role="alert" className="border-s-2 border-status-reserved ps-2">
+            {t("enquiry_unavailable")}
+          </p>
+          {whatsapp}
+        </>
       )}
-      <form noValidate onSubmit={onSubmit} onBlur={onBlur} onInput={onInput} className="flex flex-col gap-6">
+      <form ref={formRef} noValidate action={formAction} onSubmit={onSubmit} onBlur={onBlur} onInput={onInput} className="flex flex-col gap-6">
         {unit && <input type="hidden" name="unit" value={unit} />}
         {summary && (
           <div className="flex flex-col gap-2">
             <span className="label text-muted">{t("enquiry_unit_summary")}</span>
-            <p dir="auto">{summary}</p>
+            <Summary text={summary} />
           </div>
         )}
 
@@ -145,7 +162,7 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
           {bad("visitType") && <p className="border-s-2 border-status-reserved ps-2 text-small">{t("err_visit_type")}</p>}
         </fieldset>
 
-        <button type="submit" disabled={pending} className={buttonClass("primary", "disabled:opacity-60")}>
+        <button type="submit" disabled={pending} className={buttonClass(state.status === "unavailable" ? "outline" : "primary", "disabled:opacity-60")}>
           {t("enquiry_submit")}
         </button>
       </form>

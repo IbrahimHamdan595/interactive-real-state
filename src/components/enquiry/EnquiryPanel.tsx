@@ -21,6 +21,7 @@ export function EnquiryPanel({
   const ref = useRef<HTMLDialogElement>(null);
   const t = useTranslations();
   const titleId = useId();
+  const downOnBackdrop = useRef(false);
 
   useEffect(() => {
     const d = ref.current!;
@@ -32,14 +33,22 @@ export function EnquiryPanel({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) e.currentTarget.close();
+      onClose={(e) => {
+        // React bubbles close to ancestor dialogs (the Coming soon panel), which would close them too.
+        e.stopPropagation();
+        onClose();
       }}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-surface p-0 text-text backdrop:bg-ink/60 lg:ms-auto lg:w-110 lg:border-s lg:border-muted"
+      onPointerDown={(e) => {
+        downOnBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        // Only a press that started on the backdrop closes: a drag out of a field must not.
+        if (e.target === e.currentTarget && downOnBackdrop.current) e.currentTarget.close();
+      }}
+      className="m-0 h-dvh max-h-none overflow-y-auto w-full max-w-none bg-surface p-0 text-text backdrop:bg-ink/60 lg:ms-auto lg:w-110 lg:border-s lg:border-muted"
     >
       {open && (
-        <div className="flex flex-col gap-6 p-4 lg:p-6">
+        <div className="flex min-h-full flex-col gap-6 p-4 lg:p-6">
           <div className="flex items-start gap-4">
             <h2 id={titleId} className="display me-auto text-display-md">
               {t("enquiry_title")}

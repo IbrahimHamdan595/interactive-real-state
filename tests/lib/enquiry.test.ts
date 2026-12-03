@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateEnquiry } from "@/lib/enquiry";
+import { splitCodes, validateEnquiry } from "@/lib/enquiry";
 
 const today = new Date("2026-12-10T12:00:00Z");
 const ok = { name: "Rana", countryCode: "+961", phone: "70 123 456", date: "2026-12-12", visitType: "onsite" };
@@ -25,4 +25,17 @@ describe("validateEnquiry", () => {
     expect(validateEnquiry({ ...ok, unit: "A7A" }, today)).toMatchObject({ ok: true, value: { unit: "A7A" } });
     expect(validateEnquiry({ ...ok, unit: "<b>x" }, today)).toMatchObject({ ok: true, value: { unit: undefined } });
   });
+});
+
+describe("splitCodes", () => {
+  it("separates tokens that hold digits so they can render left to right", () =>
+    expect(splitCodes("Building A · Floor 7 · A7A · Type A1")).toEqual([
+      { text: "Building A · Floor ", ltr: false },
+      { text: "7", ltr: true },
+      { text: " · ", ltr: false },
+      { text: "A7A", ltr: true },
+      { text: " · Type ", ltr: false },
+      { text: "A1", ltr: true },
+    ]));
+  it("keeps text without codes whole", () => expect(splitCodes("Building C")).toEqual([{ text: "Building C", ltr: false }]));
 });

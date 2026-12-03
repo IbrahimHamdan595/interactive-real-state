@@ -39,3 +39,11 @@ export function validateEnquiry(input: EnquiryInput, today: Date): EnquiryValida
   const unit = input.unit && input.unit.length <= 20 && /^[A-Z0-9-]+$/.test(input.unit) ? input.unit : undefined;
   return { ok: true, value: { name, countryCode: input.countryCode, phone, date: input.date, visitType: input.visitType as "onsite" | "video", unit, e164 } };
 }
+
+// Splits a summary into runs, flagging unit codes and numbers (any token holding a digit) for left-to-right rendering.
+export function splitCodes(summary: string): { text: string; ltr: boolean }[] {
+  return summary
+    .split(/([A-Z0-9-]*\d[A-Z0-9-]*)/)
+    .map((text, i) => ({ text, ltr: i % 2 === 1 }))
+    .filter((p) => p.text);
+}
