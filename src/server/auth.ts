@@ -1,0 +1,47 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { withDb } from "./db.ts";
+
+export type Role = "owner" | "sales" | "editor";
+export type Staff = { email: string; role: Role };
+
+export class AccessDenied extends Error {
+  name = "AccessDenied";
+}
+
+export async function verifyAccessJwt(
+  token: string | null,
+  cfg: { teamDomain: string; aud: string },
+  // Built per call, never at module level: jose caches the in-flight JWKS fetch, and Workers forbid awaiting another request's I/O.
+  keys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${cfg.teamDomain}/cdn-cgi/access/certs`)),
+): Promise<{ email: string }> {
+  if (!token) throw new AccessDenied();
+  const { payload } = await jwtVerify(token, keys, { issuer: cfg.teamDomain, audience: cfg.aud, algorithms: ["RS256"] });
+  if (typeof payload.email !== "string" || !payload.email) throw new AccessDenied();
+  return { email: payload.email };
+}
+
+export function devBypassEmail(host: string, devEmail: string | undefined): string | null {
+  const hostname = host.replace(/:\d+$/, "");
+  return devEmail && (hostname === "localhost" || hostname === "127.0.0.1") ? devEmail : null;
+}
+
+// Every failure becomes AccessDenied, and nothing is logged: the token and the email never reach logs.
+export async function requireStaff(allowed: Role[]): Promise<Staff> {
+  try {
+    const env = getCloudflareContext().env as Partial<Record<"ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_DEV_EMAIL", string>>;
+    const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = env;
+    if (!teamDomain || !aud) throw new AccessDenied();
+    const h = await headers();
+    const email = (
+      devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL) ??
+      (await verifyAccessJwt(h.get("cf-access-jwt-assertion"), { teamDomain, aud })).email
+    ).toLowerCase();
+    const user = await withDb((db) => db.collection<Staff>("users").findOne({ email }));
+    if (!user || !allowed.includes(user.role)) throw new AccessDenied();
+    return { email: user.email, role: user.role };
+  } catch {
+    throw new AccessDenied();
+  }
+}
