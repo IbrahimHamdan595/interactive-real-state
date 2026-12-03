@@ -1,4 +1,5 @@
 import type { Building, L10n, Project, Render, Room, Status, Unit, UnitType } from "./types.ts";
+import { WHATSAPP_NUMBER } from "../lib/whatsapp.ts";
 
 const W = 3840;
 const H = 2160;
@@ -12,8 +13,7 @@ export const project: Project = {
     en: "Placeholder text. A compound of several residential buildings.",
     ar: "نص تجريبي. مجمّع سكني من عدة مبانٍ.",
   },
-  // shortcut: placeholder until the developer's number arrives; Plan 3 reads it from the project record
-  whatsappNumber: "0000000000",
+  whatsappNumber: WHATSAPP_NUMBER,
   aerial: render("aerial"),
   buildingPaths: [
     { building: "a", d: "M 760 560 H 1480 V 1720 H 760 Z" },

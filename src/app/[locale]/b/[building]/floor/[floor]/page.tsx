@@ -1,18 +1,7 @@
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
-import { getBuilding, listBuildings, listFloorSummaries } from "@/data";
-import { routing } from "@/i18n/routing";
+import { getBuilding, listFloorSummaries } from "@/data";
 import { TowerView } from "@/components/tower/TowerView";
-
-export const dynamicParams = false;
-
-export async function generateStaticParams() {
-  const buildings = (await listBuildings()).filter((b) => b.published);
-  const perBuilding = await Promise.all(buildings.map(async (b) => ({ b, floors: await listFloorSummaries(b.slug) })));
-  return routing.locales.flatMap((locale) =>
-    perBuilding.flatMap(({ b, floors }) => floors.map((f) => ({ locale, building: b.slug, floor: String(f.floor.number) }))),
-  );
-}
 
 export default async function FloorPage({ params }: PageProps<"/[locale]/b/[building]/floor/[floor]">) {
   const { locale, building: slug, floor } = await params;

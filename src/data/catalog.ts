@@ -1,7 +1,9 @@
 import type { Building, Catalog, FloorSummary, Project, Unit, UnitFilter, UnitRow, UnitType } from "./types.ts";
 
 // Pure reads over one loaded catalog; `@/data` wraps each with the cached catalog.
+// Live data can drift (a unit whose type was deleted), so a missing link skips the unit instead of throwing.
 const published = (c: Catalog, slug: string) => c.buildings.find((b) => b.slug === slug && b.published);
+const typeOf = (c: Catalog, u: Unit) => c.unitTypes.find((x) => x.slug === u.type);
 
 export function projectOf(c: Catalog): Project {
   return c.project;
@@ -24,9 +26,9 @@ export function floorSummariesIn(c: Catalog, building: string): FloorSummary[] {
       const us = c.units
         .filter((u) => u.building === building && u.floor === floor.number)
         .sort((x, y) => x.code.localeCompare(y.code))
-        .map((u) => {
-          const t = c.unitTypes.find((x) => x.slug === u.type)!;
-          return { ...u, typeName: t.name, cutaway: t.cutaway }; // cutaway: unit rows preload it on hover
+        .flatMap((u) => {
+          const t = typeOf(c, u);
+          return t ? [{ ...u, typeName: t.name, cutaway: t.cutaway }] : []; // cutaway: unit rows preload it on hover
         });
       return { floor, units: us, available: us.filter((u) => u.status === "available").length };
     });
@@ -51,8 +53,8 @@ export function listUnitsIn(c: Catalog, filter: UnitFilter): UnitRow[] {
   const rows: UnitRow[] = [];
   for (const u of c.units) {
     const b = published(c, u.building);
-    const t = c.unitTypes.find((x) => x.slug === u.type)!;
-    if (!b) continue;
+    const t = typeOf(c, u);
+    if (!b || !t) continue;
     if (filter.building !== undefined && u.building !== filter.building) continue;
     if (filter.bedrooms !== undefined && t.bedrooms !== filter.bedrooms) continue;
     if (filter.floorMin !== undefined && u.floor < filter.floorMin) continue;

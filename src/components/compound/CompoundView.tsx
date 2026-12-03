@@ -34,8 +34,10 @@ export function CompoundView({
       ? t("aria_building", { name: b.name[locale], count: available[b.slug] })
       : t("aria_building_coming_soon", { name: b.name[locale] });
 
-  const regions: Region[] = project.buildingPaths.map(({ building, d }) => {
-    const b = bySlug.get(building)!;
+  // A path whose building is gone from the catalog draws no hotspot.
+  const regions: Region[] = project.buildingPaths.flatMap(({ building, d }) => {
+    const b = bySlug.get(building);
+    if (!b) return [];
     const count = available[b.slug];
     return {
       id: b.slug,
@@ -64,8 +66,14 @@ export function CompoundView({
         <HotspotLayer
           render={project.aerial}
           regions={regions}
-          onActivate={(id, box) => select(bySlug.get(id)!, box)}
-          onIntent={(id) => preview(bySlug.get(id)!)}
+          onActivate={(id, box) => {
+            const b = bySlug.get(id);
+            if (b) select(b, box);
+          }}
+          onIntent={(id) => {
+            const b = bySlug.get(id);
+            if (b) preview(b);
+          }}
         />
       </Stage>
 
