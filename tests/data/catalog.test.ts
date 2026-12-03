@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { buildingIn, floorSummariesIn, listUnitsIn, unitForResidenceIn, unitTypeIn } from "@/data/catalog";
+import { buildings, project, unitTypes, units } from "@/data/mock";
+import type { Catalog } from "@/data/types";
+
+const mock: Catalog = { project, buildings, unitTypes, units };
+
+describe("catalog accessors", () => {
+  it("returns undefined for an unknown building", () => expect(buildingIn(mock, "zzz")).toBeUndefined());
+  it("hides another building's type", () => expect(unitTypeIn(mock, "a", "b1")).toBeUndefined());
+  it("hides types of an unpublished building", () => expect(unitTypeIn(mock, "c", "a1")).toBeUndefined());
+  it("lists floors top first with counts", () => {
+    const floors = floorSummariesIn(mock, "a");
+    expect(floors.map((f) => f.floor.number)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    for (const f of floors) expect(f.available).toBe(f.units.filter((u) => u.status === "available").length);
+  });
+  it("filters by status", () => {
+    const rows = listUnitsIn(mock, { status: "sold" });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.status === "sold")).toBe(true);
+  });
+  it("filters by building, bedrooms and an inclusive floor range", () => {
+    const rows = listUnitsIn(mock, { building: "b", bedrooms: 3, floorMin: 2, floorMax: 4 });
+    expect(rows.every((r) => r.building === "b" && r.bedrooms === 3 && r.floor >= 2 && r.floor <= 4)).toBe(true);
+    expect(rows.map((r) => r.floor)).toEqual([4, 3, 2]);
+  });
+  it("never lists unpublished buildings", () => expect(listUnitsIn(mock, {}).some((r) => r.building === "c")).toBe(false));
+  it("matches a unit only to its own residence", () => {
+    expect(unitForResidenceIn(mock, "a", "a1", "A7A")).toMatchObject({ code: "A7A" });
+    expect(unitForResidenceIn(mock, "a", "a2", "A7A")).toBeUndefined();
+  });
+});

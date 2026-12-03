@@ -1,0 +1,68 @@
+import type { Building, Catalog, FloorSummary, Project, Unit, UnitFilter, UnitRow, UnitType } from "./types.ts";
+
+// Pure reads over one loaded catalog; `@/data` wraps each with the cached catalog.
+const published = (c: Catalog, slug: string) => c.buildings.find((b) => b.slug === slug && b.published);
+
+export function projectOf(c: Catalog): Project {
+  return c.project;
+}
+
+export function listBuildingsIn(c: Catalog): Building[] {
+  return [...c.buildings].sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function buildingIn(c: Catalog, slug: string): Building | undefined {
+  return c.buildings.find((b) => b.slug === slug);
+}
+
+export function floorSummariesIn(c: Catalog, building: string): FloorSummary[] {
+  const b = published(c, building);
+  if (!b) return [];
+  return [...b.floors]
+    .sort((x, y) => y.number - x.number)
+    .map((floor) => {
+      const us = c.units
+        .filter((u) => u.building === building && u.floor === floor.number)
+        .sort((x, y) => x.code.localeCompare(y.code))
+        .map((u) => {
+          const t = c.unitTypes.find((x) => x.slug === u.type)!;
+          return { ...u, typeName: t.name, cutaway: t.cutaway }; // cutaway: unit rows preload it on hover
+        });
+      return { floor, units: us, available: us.filter((u) => u.status === "available").length };
+    });
+}
+
+export function unitTypeIn(c: Catalog, building: string, type: string): UnitType | undefined {
+  if (!published(c, building)) return undefined;
+  return c.unitTypes.find((t) => t.building === building && t.slug === type);
+}
+
+export function unitIn(c: Catalog, code: string): Unit | undefined {
+  const u = c.units.find((x) => x.code === code);
+  return u && published(c, u.building) ? u : undefined;
+}
+
+export function unitForResidenceIn(c: Catalog, building: string, type: string, code: string): Unit | undefined {
+  const u = unitIn(c, code);
+  return u && u.building === building && u.type === type ? u : undefined;
+}
+
+export function listUnitsIn(c: Catalog, filter: UnitFilter): UnitRow[] {
+  const rows: UnitRow[] = [];
+  for (const u of c.units) {
+    const b = published(c, u.building);
+    const t = c.unitTypes.find((x) => x.slug === u.type)!;
+    if (!b) continue;
+    if (filter.building !== undefined && u.building !== filter.building) continue;
+    if (filter.bedrooms !== undefined && t.bedrooms !== filter.bedrooms) continue;
+    if (filter.floorMin !== undefined && u.floor < filter.floorMin) continue;
+    if (filter.floorMax !== undefined && u.floor > filter.floorMax) continue;
+    if (filter.status !== undefined && u.status !== filter.status) continue;
+    rows.push({ ...u, buildingName: b.name, typeName: t.name, bedrooms: t.bedrooms, baths: t.baths, areaSqm: t.areaSqm });
+  }
+  return rows.sort((x, y) => x.building.localeCompare(y.building) || y.floor - x.floor || x.code.localeCompare(y.code));
+}
+
+export function availableCountIn(c: Catalog, building: string): number {
+  return floorSummariesIn(c, building).reduce((n, f) => n + f.available, 0);
+}
