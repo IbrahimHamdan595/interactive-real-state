@@ -61,7 +61,12 @@ export function ResidenceCard({ building, type, unit, project }: Props) {
       </div>
 
       <div data-sheet-peek className="max-lg:order-first">
-        <ActionPair whatsappNumber={project.whatsappNumber} whatsappText={whatsappText} enquiry={{ unitCode: unit?.code, summary }} />
+        <ActionPair
+          whatsappNumber={project.whatsappNumber}
+          whatsappText={whatsappText}
+          whatsappLabel={t("whatsapp_ask_price")}
+          enquiry={{ unitCode: unit?.code, summary }}
+        />
       </div>
     </article>
   );

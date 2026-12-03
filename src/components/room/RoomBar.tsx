@@ -121,6 +121,7 @@ export function RoomBar({
         <ActionPair
           whatsappNumber={whatsappNumber}
           whatsappText={whatsappText}
+          whatsappLabel={t("whatsapp_ask_price")}
           enquiry={{ unitCode, summary }}
         />
       </div>
