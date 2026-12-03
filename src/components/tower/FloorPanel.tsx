@@ -6,9 +6,9 @@ import { Ltr } from "@/components/ui/Ltr";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { CUTAWAY_SIZES, takeOverClick, useZoomNavigate } from "@/components/stage/useZoomNavigate";
 import { pathBBox } from "@/lib/geometry";
+import { unitHref } from "@/lib/unitHref";
 import type { FloorSummary, L10n } from "@/data/types";
 
-export const unitHref = (building: string, u: { type: string; code: string }) => `/b/${building}/residence/${u.type}?unit=${u.code}`;
 
 // Desktop: the selected floor's units. Phones show the same rows in the PickerSheet.
 export function FloorPanel({ building, summary }: { building: string; summary: FloorSummary }) {

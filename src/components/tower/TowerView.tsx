@@ -12,7 +12,8 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Ltr } from "@/components/ui/Ltr";
 import { StatusLabel } from "@/components/ui/StatusLabel";
 import { FloorIndex } from "./FloorIndex";
-import { FloorPanel, unitHref } from "./FloorPanel";
+import { FloorPanel } from "./FloorPanel";
+import { unitHref } from "@/lib/unitHref";
 
 const codes = (f: FloorSummary) =>
   f.units.map((u, i) => (
