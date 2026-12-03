@@ -24,7 +24,7 @@ export async function UnitCard({ u }: { u: UnitRow }) {
           {u.buildingName[locale]} · {t("floor_label", { n: u.floor })} · {u.typeName[locale]}
         </span>
         <span className="text-small">
-          {t("stat_beds")} {u.bedrooms} · {t("stat_baths")} {u.baths} · <Ltr>{t("unit_sqm", { area: u.areaSqm })}</Ltr>
+          {t("stat_beds")} {u.bedrooms} · {t("stat_baths")} {u.baths} · {t.rich("unit_sqm", { area: u.areaSqm, ltr: (c) => <Ltr>{c}</Ltr> })}
         </span>
         <span className="label text-muted">{t("card_price_on_request")}</span>
       </Link>

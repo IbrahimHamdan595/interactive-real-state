@@ -25,7 +25,8 @@ export function ResidenceCard({ building, type, unit, project }: Props) {
   const stats = [
     { label: t("stat_beds"), value: type.bedrooms },
     { label: t("stat_baths"), value: type.baths },
-    { label: t("stat_area"), value: <Ltr>{t("unit_sqm", { area: type.areaSqm })}</Ltr> },
+    // Only the number is isolated: the unit follows in the page's direction, so Arabic reads "118 م²".
+    { label: t("stat_area"), value: t.rich("unit_sqm", { area: type.areaSqm, ltr: (c) => <Ltr>{c}</Ltr> }) },
   ];
 
   return (

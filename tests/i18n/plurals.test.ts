@@ -10,5 +10,5 @@ describe("residences_count plurals", () => {
   it("en", () =>
     expect([0, 1, 2, 5, 11].map((n) => count("en", en, n))).toEqual(["No residences", "1 residence", "2 residences", "5 residences", "11 residences"]));
   it("ar zero/one/two/few/many", () =>
-    expect([0, 1, 2, 5, 11].map((n) => count("ar", ar, n))).toEqual(["لا وحدات", "وحدة واحدة", "وحدتان", "5 وحدات", "11 وحدة"]));
+    expect([0, 1, 2, 5, 11].map((n) => count("ar", ar, n))).toEqual(["لا شقق", "شقة واحدة", "شقتان", "5 شقق", "11 شقة"]));
 });

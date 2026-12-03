@@ -35,7 +35,7 @@
   "stat_beds": "Bedrooms",
   "stat_baths": "Baths",
   "stat_area": "Area",
-  "unit_sqm": "{area} m²",
+  "unit_sqm": "<ltr>{area}</ltr> m²",
   "rooms_heading": "Rooms",
   "whatsapp_message_unit": "Hello, I would like to ask about the price of unit {unit} on floor {floor} of {building} ({layout}).",
   "whatsapp_message_type": "Hello, I would like to ask about the price of {layout} in {building}.",

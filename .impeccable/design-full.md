@@ -156,7 +156,7 @@ Flow: **Compound** (aerial) → **Tower** (one building) → **Residence** (one 
 | label | 12 | English: UPPERCASE, 0.12em tracking. Buttons, nav, field labels, column heads. Arabic: same size, no uppercase, no tracking |
 
 ### Named Rules
-- **Numbers stay left to right.** In Arabic, wrap unit codes, floor numbers, sqm, phone numbers and dates in `<bdi dir="ltr">`, or use `unicode-bidi: isolate`, so "7A" and "125 m²" never reverse.
+- **Numbers stay left to right.** In Arabic, wrap unit codes, floor numbers, sqm, phone numbers and dates in `<bdi dir="ltr">`, or use `unicode-bidi: isolate`, so "7A" and "125" never reverse. For an area, isolate only the number: the unit ("m²", Arabic "م²") follows in the page's direction, so Arabic reads "125 م²".
 - **Two lines of description, then stop.** Clamp unit descriptions to 2 lines on cards.
 
 ## Layout
