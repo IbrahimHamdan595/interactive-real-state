@@ -1,4 +1,4 @@
-// Run: MONGODB_DB=compound_dev node --env-file=.dev.vars scripts/seed.ts
+// Run: MONGODB_DB=compound-dev node --env-file=.dev.vars scripts/seed.ts
 // Idempotent: upserts by natural key and creates unique indexes. Never deletes or drops anything.
 import { connectClient } from "../src/server/db.ts";
 import { catalogDocs } from "../src/server/catalog-docs.ts";
@@ -24,6 +24,7 @@ try {
   for (const [name, list, key] of plan) {
     for (const d of list as Doc[]) {
       // updateOne+$set, not replaceOne: Atlas reports replaceOne of an identical doc as modified, which hides idempotency.
+      // shortcut: $set never removes fields, so a field dropped or renamed in the mock stays in Mongo on reseed; switch to replaceOne with a document diff if the schema starts changing.
       const r = await db.collection(name).updateOne(key(d), { $set: d }, { upsert: true });
       changed += r.upsertedCount + r.modifiedCount;
     }
