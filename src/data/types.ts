@@ -10,3 +10,4 @@ export type Unit = { code: string; building: string; floor: number; type: string
 export type UnitRow = Unit & { buildingName: L10n; typeName: L10n; bedrooms: number; baths: number; areaSqm: number };
 export type UnitFilter = { building?: string; bedrooms?: number; floorMin?: number; floorMax?: number; status?: Status };
 export type FloorSummary = { floor: Floor; units: (Unit & { typeName: L10n; cutaway: Render })[]; available: number };
+export type Catalog = { project: Project; buildings: Building[]; unitTypes: UnitType[]; units: Unit[] };
