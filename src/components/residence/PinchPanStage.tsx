@@ -2,7 +2,7 @@
 
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { animate, motion, useDragControls, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
-import { pinchScale } from "@/lib/pinch";
+import { doubleTapZoom, pinchScale } from "@/lib/pinch";
 
 type Point = { x: number; y: number };
 
@@ -10,7 +10,8 @@ const spread = ([a, b]: Point[]) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 // The cutaway and its dots in one box with the render's aspect ratio, fitted inside the frame.
-// On touch: two fingers scale (pinchScale), one finger pans with Motion drag inside bounds, a double tap resets.
+// On touch: two fingers scale (pinchScale), one finger pans with Motion drag inside bounds, a double tap
+// zooms to 2× about the tapped point or back to 1× (doubleTapZoom), so one finger alone can zoom.
 // Everything inside the box shares the one transform, so the dots stay on their rooms.
 export function PinchPanStage({
   width,
@@ -44,12 +45,16 @@ export function PinchPanStage({
     return { left: -dx, right: dx, top: -dy, bottom: dy };
   };
 
-  const reset = () => {
+  const toggleZoom = (e: PointerEvent) => {
+    const f = frame.current!.getBoundingClientRect();
+    const tap = { x: e.clientX - f.left - f.width / 2, y: e.clientY - f.top - f.height / 2 };
+    const to = doubleTapZoom(scale.get(), tap, (s) => ({ x: limits(s).right, y: limits(s).bottom }));
     const transition = reduce ? { duration: 0 } : ({ type: "spring", stiffness: 400, damping: 40 } as const);
-    animate(scale, 1, transition);
-    animate(x, 0, transition);
-    animate(y, 0, transition);
-    setBounds(limits(1));
+    animate(scale, to.scale, transition);
+    animate(x, to.x, transition);
+    animate(y, to.y, transition);
+    setBounds(limits(to.scale));
+    lastTap.current = -Infinity; // a third tap starts a new pair
   };
 
   const down = (e: PointerEvent) => {
@@ -58,7 +63,7 @@ export function PinchPanStage({
       controls.cancel(); // the pinch takes over from a pan
       pinch.current = { distance: spread([...pointers.current.values()]), scale: scale.get() };
     } else if (pointers.current.size === 1) {
-      if (e.timeStamp - lastTap.current < 300) return reset();
+      if (e.timeStamp - lastTap.current < 300) return toggleZoom(e);
       lastTap.current = e.timeStamp;
       if (scale.get() > 1) controls.start(e);
     }
