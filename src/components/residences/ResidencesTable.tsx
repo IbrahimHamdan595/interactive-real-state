@@ -11,6 +11,7 @@ export async function ResidencesTable({ rows }: { rows: UnitRow[] }) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale() as Promise<keyof L10n>]);
   return (
     <table className="hidden w-full border-collapse text-small lg:table">
+      <caption className="sr-only">{t("residences_title")}</caption>
       <thead>
         <tr>
           {cols.map((c) => (
