@@ -70,4 +70,13 @@ describe("settle", () => {
     await vi.advanceTimersByTimeAsync(50);
     await expect(done).resolves.toBeUndefined();
   });
+  it("stops waiting at the cap, so a stalled decode cannot hold the spinner and the controls", async () => {
+    vi.useFakeTimers();
+    let resolved = false;
+    void settle(new Promise(() => {}), 300, () => {}, 8000).then(() => (resolved = true));
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(resolved).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resolved).toBe(true);
+  });
 });

@@ -1,18 +1,56 @@
 "use client";
 
-import { createContext, use, useRef, useState, ViewTransition, type ReactNode, type RefObject } from "react";
+import { createContext, use, useRef, useState, ViewTransition, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { Render } from "@/data/types";
 
-// The screen's stage frame and the render it shows, for the zoom (useZoomNavigate). One stage per screen,
-// held by the locale layout's StageProvider so controls outside the stage (picker rows, panels) reach it too.
-export type StageHandle = { el: HTMLDivElement; render: Render; setBusy: (busy: boolean) => void };
-export const StageContext = createContext<{ stageRef: RefObject<StageHandle | null> }>({ stageRef: { current: null } });
+// The screen's stage frame and the render it shows, for the zoom (useZoomNavigate). One stage per screen.
+export type StageHandle = { el: HTMLDivElement; render: Render };
+type Nav = {
+  stageRef: RefObject<StageHandle | null>;
+  /** The href a `go` is leaving while it waits, so a second tap anywhere on that screen is ignored. */
+  leavingRef: RefObject<string | null>;
+  /** Next stills being decoded, by href. */
+  decodesRef: RefObject<Map<string, Promise<void>>>;
+  /** The pathname whose `go` waits past the notice time (the spinner), or null. */
+  setSlow: Dispatch<SetStateAction<string | null>>;
+};
+export const StageContext = createContext<Nav>({
+  stageRef: { current: null },
+  leavingRef: { current: null },
+  decodesRef: { current: new Map() },
+  setSlow: () => {},
+});
 
+// Held by the locale layout, so every control on a screen shares one guard, one decode cache and one spinner,
+// with or without a <Stage> (the Residence has none): picker rows, panels, room dots and rows all reach it.
 export function StageProvider({ children }: { children: ReactNode }) {
+  const t = useTranslations();
   const stageRef = useRef<StageHandle>(null);
-  return <StageContext value={{ stageRef }}>{children}</StageContext>;
+  const leavingRef = useRef<string>(null);
+  const decodesRef = useRef(new Map<string, Promise<void>>());
+  const [slow, setSlow] = useState<string | null>(null);
+  // Only on the screen being left: if the visitor navigates elsewhere meanwhile, the spinner goes with it.
+  const busy = slow === usePathname();
+  return (
+    <StageContext value={{ stageRef, leavingRef, decodesRef, setSlow }}>
+      {children}
+      {busy && (
+        <div className="pointer-events-none fixed inset-0 z-30 grid place-items-center">
+          {/* An ink chip keeps the thin ring legible over any render. */}
+          <span aria-hidden className="grid size-12 place-items-center rounded-xs bg-ink/60">
+            <span className="size-6 animate-spin rounded-full border border-text/25 border-t-text motion-reduce:animate-none" />
+          </span>
+        </div>
+      )}
+      {/* Announced politely; no aria-busy on the frame, which would hold the announcement back. */}
+      <p role="status" className="sr-only">
+        {busy ? t("stage_loading") : ""}
+      </p>
+    </StageContext>
+  );
 }
 
 // `children` are layers in the render's pixel space (hotspots, dots): they share the cover box and zoom with the image.
@@ -33,16 +71,13 @@ export function Stage({
   endScrim?: boolean;
   children?: ReactNode;
 }) {
-  const t = useTranslations();
   const { stageRef } = use(StageContext);
-  // Set by useZoomNavigate when the next still takes over 300 ms to decode; a new screen starts idle.
-  const [busy, setBusy] = useState(false);
   return (
     // The whole frame is the snapshot, so the cross-fade starts from the zoomed view rather than un-zooming.
     <ViewTransition name="stage" share={transitionClass} default="none">
       <div
         ref={(el) => {
-          stageRef.current = el && { el, render, setBusy };
+          stageRef.current = el && { el, render };
         }}
         className="fixed inset-0 overflow-hidden bg-ink"
       >
@@ -58,18 +93,6 @@ export function Stage({
         <div data-zoom className="absolute inset-0">
           {children}
         </div>
-        {busy && (
-          <div className="pointer-events-none absolute inset-0 grid place-items-center">
-            {/* An ink chip keeps the thin ring legible over any render. */}
-            <span aria-hidden className="grid size-12 place-items-center rounded-xs bg-ink/60">
-              <span className="size-6 animate-spin rounded-full border border-text/25 border-t-text motion-reduce:animate-none" />
-            </span>
-          </div>
-        )}
-        {/* Announced politely; no aria-busy on the frame, which would hold the announcement back. */}
-        <p role="status" className="sr-only">
-          {busy ? t("stage_loading") : ""}
-        </p>
       </div>
     </ViewTransition>
   );

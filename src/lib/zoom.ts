@@ -25,15 +25,17 @@ export function transitionPlan(reducedMotion: boolean): { zoomMs: number; fadeMs
   return { zoomMs: reducedMotion ? 0 : 900, fadeMs: reducedMotion ? 200 : 400, ease: [0.65, 0, 0.35, 1] };
 }
 
-// Waits for `work` to settle, calling `slow` once if that takes longer than `noticeMs` (the spinner).
-// Never rejects: a failed decode must not block navigation.
-export async function settle(work: Promise<unknown>, noticeMs: number, slow: () => void): Promise<void> {
+// Waits for `work` to settle, calling `slow` once if that takes longer than `noticeMs` (the spinner), and gives up
+// at `capMs`. Never rejects: a failed or stalled decode must not block navigation.
+export async function settle(work: Promise<unknown>, noticeMs: number, slow: () => void, capMs = 8000): Promise<void> {
   const timer = setTimeout(slow, noticeMs);
+  let cap: ReturnType<typeof setTimeout> | undefined;
   try {
-    await work;
+    await Promise.race([work, new Promise((resolve) => (cap = setTimeout(resolve, capMs)))]);
   } catch {
     // navigate anyway; next/image shows its own state for a broken still
   } finally {
     clearTimeout(timer);
+    clearTimeout(cap);
   }
 }
