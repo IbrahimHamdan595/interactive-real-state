@@ -5,7 +5,7 @@ const ISS = "https://team.cloudflareaccess.com";
 const AUD = "aud-tag";
 
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
-const req = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
+const req = vi.hoisted(() => ({ headers: {} as Record<string, string>, reads: 0 }));
 const db = vi.hoisted(() => ({
   users: [] as { email: string; role: string }[],
   queries: [] as unknown[],
@@ -14,7 +14,7 @@ const db = vi.hoisted(() => ({
 const jwks = vi.hoisted(() => ({ current: undefined as unknown, urls: [] as string[] }));
 
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers(req.headers) }));
+vi.mock("next/headers", () => ({ headers: async () => (req.reads++, new Headers(req.headers)) }));
 vi.mock("@/server/db", () => ({
   withDb: async (fn: (d: unknown) => Promise<unknown>) => {
     if (db.fail) throw new Error("db down");
@@ -69,6 +69,7 @@ beforeEach(() => {
   env.ACCESS_AUD = AUD;
   env.ACCESS_DEV_EMAIL = undefined;
   req.headers = { host: "compound-site.morning-firefly-503d.workers.dev" };
+  req.reads = 0;
   db.users = [{ email: "owner@x.co", role: "owner" }, { email: "sales@x.co", role: "sales" }];
   db.queries = [];
   db.fail = false;
@@ -104,6 +105,20 @@ it("rejects a null token", async () => {
 
 it("rejects a token with no email claim", async () => {
   await expect(verifyAccessJwt(await sign({}), cfg, keys)).rejects.toThrow();
+});
+
+it.each([123, "", ["a@b.co"]])("rejects an email claim of %j", async (email) => {
+  await expect(verifyAccessJwt(await sign({ email }), cfg, keys)).rejects.toThrow();
+});
+
+it("rejects a token with no exp claim", async () => {
+  const noExp = await new SignJWT({ email: "a@b.co" })
+    .setProtectedHeader({ alg: "RS256" })
+    .setIssuer(ISS)
+    .setAudience(AUD)
+    .setIssuedAt()
+    .sign(key);
+  await expect(verifyAccessJwt(noExp, cfg, keys)).rejects.toThrow();
 });
 
 // devBypassEmail
@@ -152,6 +167,12 @@ it("denies a role that is not allowed", async () => {
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
 });
 
+it("denies a stored role that is not a valid Role", async () => {
+  db.users.push({ email: "admin@x.co", role: "admin" });
+  await withToken({ email: "admin@x.co" });
+  await expect(requireStaff(["owner", "sales", "editor"])).rejects.toBeInstanceOf(AccessDenied);
+});
+
 it("denies an email that is not in users", async () => {
   await withToken({ email: "stranger@x.co" });
   await expect(requireStaff(["owner", "sales", "editor"])).rejects.toBeInstanceOf(AccessDenied);
@@ -176,6 +197,8 @@ it.each(["ACCESS_TEAM_DOMAIN", "ACCESS_AUD"])("fails closed when %s is empty", a
   await withToken({ email: "owner@x.co" });
   env[name] = "";
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+  // Headers are read before failing closed, so Next never prerenders a guarded page as a static 404.
+  expect(req.reads).toBe(1);
   req.headers = { host: "localhost:8787" };
   env.ACCESS_DEV_EMAIL = "owner@x.co";
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);

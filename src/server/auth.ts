@@ -17,7 +17,12 @@ export async function verifyAccessJwt(
   keys: JWTVerifyGetKey = createRemoteJWKSet(new URL(`${cfg.teamDomain}/cdn-cgi/access/certs`)),
 ): Promise<{ email: string }> {
   if (!token) throw new AccessDenied();
-  const { payload } = await jwtVerify(token, keys, { issuer: cfg.teamDomain, audience: cfg.aud, algorithms: ["RS256"] });
+  const { payload } = await jwtVerify(token, keys, {
+    issuer: cfg.teamDomain,
+    audience: cfg.aud,
+    algorithms: ["RS256"],
+    requiredClaims: ["exp"],
+  });
   if (typeof payload.email !== "string" || !payload.email) throw new AccessDenied();
   return { email: payload.email };
 }
@@ -30,10 +35,11 @@ export function devBypassEmail(host: string, devEmail: string | undefined): stri
 // Every failure becomes AccessDenied, and nothing is logged: the token and the email never reach logs.
 export async function requireStaff(allowed: Role[]): Promise<Staff> {
   try {
+    // First, so a page guarded only by requireStaff is always dynamic, never prerendered as a static 404.
+    const h = await headers();
     const env = getCloudflareContext().env as Partial<Record<"ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_DEV_EMAIL", string>>;
     const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = env;
     if (!teamDomain || !aud) throw new AccessDenied();
-    const h = await headers();
     const email = (
       devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL) ??
       (await verifyAccessJwt(h.get("cf-access-jwt-assertion"), { teamDomain, aud })).email
