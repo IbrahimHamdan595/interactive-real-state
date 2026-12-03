@@ -22,12 +22,15 @@ export function Stage({
   alt,
   preload,
   transitionClass = "stage-crossfade",
+  endScrim,
   children,
 }: {
   render: Render;
   alt: string;
   preload?: boolean;
   transitionClass?: "stage-crossfade" | "room-fade";
+  /** Desktop: a scrim along the end edge, under the Tower's FloorIndex. */
+  endScrim?: boolean;
   children?: ReactNode;
 }) {
   const t = useTranslations();
@@ -47,7 +50,11 @@ export function Stage({
           <Image src={render.src} alt={alt} fill sizes="100vw" preload={preload} className="object-cover" />
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-linear-to-b from-ink/88 to-ink/0" />
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-linear-to-t from-ink/88 to-ink/0" />
+        {/* Phones: the bottom controls (picker peek, RoomBar) cover the first 120 px, so the 240 px fade starts above them. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-90 bg-linear-to-t from-ink/88 from-33% to-ink/0 lg:h-60 lg:from-0%" />
+        {endScrim && (
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 hidden w-60 bg-linear-to-l from-ink/88 to-ink/0 lg:block rtl:bg-linear-to-r" />
+        )}
         <div data-zoom className="absolute inset-0">
           {children}
         </div>

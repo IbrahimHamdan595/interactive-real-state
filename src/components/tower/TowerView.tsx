@@ -78,7 +78,7 @@ export function TowerView({ building, floors, selected }: { building: Building; 
 
   return (
     <>
-      <Stage render={tower} alt={t("tower_alt", { name: building.name[locale] })} preload>
+      <Stage render={tower} alt={t("tower_alt", { name: building.name[locale] })} preload endScrim>
         <HotspotLayer
           render={tower}
           regions={regions}

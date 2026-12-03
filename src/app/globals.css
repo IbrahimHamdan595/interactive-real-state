@@ -136,6 +136,11 @@ html[data-room-step]::view-transition-old(stage-ui) {
   ::view-transition-group(.room-fade) {
     animation-name: none;
   }
+  /* The rest of the page (the /residences list, for one) fades on the same clock. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
   /* A plain 200 ms fade: both stills overlap, no pass through ink. */
   ::view-transition-old(.room-fade),
   ::view-transition-new(.room-fade) {

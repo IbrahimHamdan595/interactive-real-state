@@ -134,7 +134,7 @@ Flow: **Compound** (aerial) → **Tower** (one building) → **Residence** (one 
 
 ### Named Rules
 - **One accent.** If a second element wants the accent, it gets `text` or `muted` instead.
-- **Scrims, not panels.** Text over a render sits on a gradient from `ink` (88% at the edge) to transparent over 160 px at the top and 240 px at the bottom, never on a box.
+- **Scrims, not panels.** Text over a render sits on a gradient from `ink` (88% at the edge) to transparent over 160 px at the top and 240 px at the bottom, never on a box. On phones the bottom controls (picker peek, RoomBar) cover the first 120 px, so the bottom fade holds 88% to 120 px and then fades over the next 240 px. On the desktop Tower a 240 px scrim runs along the end edge under the FloorIndex.
 
 ## Typography
 
@@ -242,7 +242,7 @@ Flow: **Compound** (aerial) → **Tower** (one building) → **Residence** (one 
 - **DraggableSheet (phone Residence):**
   - Snap points: peek (floor, status, layout name and ActionPair visible), half, and full.
   - Drag with Motion; the keyboard moves between snap points.
-- **PinchPanStage (phone Residence):** pinch and pan the cutaway and its dots together as one transform. A double tap resets.
+- **PinchPanStage (phone Residence):** pinch and pan the cutaway and its dots together as one transform. A double tap zooms to 2× about the tapped point, or back to 1× when zoomed, so one finger can zoom (WCAG 2.5.1).
 - **RoomBar:** pinned to the bottom over the scrim.
   - Contents: room name (`display-md`), "2 / 4", previous and next (44 px, mirrored in Arabic), and the ActionPair.
   - Phones use two rows: the name with previous and next, then the ActionPair.
