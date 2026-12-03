@@ -104,13 +104,14 @@ body {
   animation-fill-mode: backwards;
 }
 
-/* Room to room (RoomBar sets data-room-step) the interface does not fade: the new bar replaces the old at once,
-   so there is no doubled text or buttons. From the residence the interface still cross-fades. */
-html[data-room-step]::view-transition-group(stage-ui),
-html[data-room-step]::view-transition-new(stage-ui) {
+/* Room to room (RoomBar's step tags its transition "room-step") the interface does not fade: the new bar replaces
+   the old at once, so there is no doubled text or buttons. Every other transition, such as back to the residence,
+   still cross-fades the interface. */
+html:active-view-transition-type(room-step)::view-transition-group(stage-ui),
+html:active-view-transition-type(room-step)::view-transition-new(stage-ui) {
   animation: none;
 }
-html[data-room-step]::view-transition-old(stage-ui) {
+html:active-view-transition-type(room-step)::view-transition-old(stage-ui) {
   display: none;
 }
 

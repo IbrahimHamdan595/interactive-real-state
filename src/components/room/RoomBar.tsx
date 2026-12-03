@@ -40,25 +40,14 @@ export function RoomBar({
   const t = useTranslations();
   const { intent, go } = useZoomNavigate();
 
-  const step = (to: Step) => {
-    document.documentElement.setAttribute("data-room-step", "");
-    go(to.href, null, to.image);
-  };
+  // Room to room the bar must not cross-fade: the type scopes the CSS rule (globals.css) to this one transition.
+  const step = (to: Step) => go(to.href, null, to.image, undefined, ["room-step"]);
 
   // One listener for the bar's life; it reads the latest neighbours and `go` through a ref.
   const latest = useRef({ prev, next, step });
   useEffect(() => {
     latest.current = { prev, next, step };
   });
-  // Room to room the bar must not cross-fade (globals.css, data-room-step); the flag is set before each step
-  // and cleared once the change has settled. From the residence the bar still fades in with the interface.
-  useEffect(() => {
-    const id = setTimeout(
-      () => document.documentElement.removeAttribute("data-room-step"),
-      700,
-    );
-    return () => clearTimeout(id);
-  }, [index]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof Element ? e.target : null;
