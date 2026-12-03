@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjacentRooms, stepForKey } from "@/lib/rooms";
+import { adjacentRooms, stepForEvent, stepForKey } from "@/lib/rooms";
 
 const rooms = [{ slug: "living" }, { slug: "kitchen" }, { slug: "bedroom" }, { slug: "bath" }];
 
@@ -19,5 +19,16 @@ describe("stepForKey", () => {
     expect(stepForKey("ArrowRight", "rtl")).toBe(-1);
     expect(stepForKey("ArrowLeft", "rtl")).toBe(1);
     expect(stepForKey("Enter", "ltr")).toBe(0);
+  });
+});
+
+describe("stepForEvent", () => {
+  const ev = { key: "ArrowRight", defaultPrevented: false, repeat: false, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+  it("steps on a plain arrow", () => expect(stepForEvent(ev, "ltr", false)).toBe(1));
+  it("ignores handled, repeated, modified and blocked events", () => {
+    expect(stepForEvent({ ...ev, defaultPrevented: true }, "ltr", false)).toBe(0);
+    expect(stepForEvent({ ...ev, repeat: true }, "ltr", false)).toBe(0);
+    expect(stepForEvent({ ...ev, ctrlKey: true }, "ltr", false)).toBe(0);
+    expect(stepForEvent(ev, "ltr", true)).toBe(0);
   });
 });

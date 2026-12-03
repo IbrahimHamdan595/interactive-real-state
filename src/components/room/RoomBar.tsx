@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Render } from "@/data/types";
 import { Link } from "@/i18n/navigation";
-import { stepForKey } from "@/lib/rooms";
-import { takeOverClick, useZoomNavigate } from "@/components/stage/useZoomNavigate";
+import { stepForEvent } from "@/lib/rooms";
+import {
+  takeOverClick,
+  useZoomNavigate,
+} from "@/components/stage/useZoomNavigate";
 import { ActionPair } from "@/components/ui/ActionPair";
 import { Ltr } from "@/components/ui/Ltr";
 
@@ -37,18 +40,46 @@ export function RoomBar({
   const t = useTranslations();
   const { intent, go } = useZoomNavigate();
 
+  const step = (to: Step) => {
+    document.documentElement.setAttribute("data-room-step", "");
+    go(to.href, null, to.image);
+  };
+
+  // One listener for the bar's life; it reads the latest neighbours and `go` through a ref.
+  const latest = useRef({ prev, next, step });
+  useEffect(() => {
+    latest.current = { prev, next, step };
+  });
+  // Room to room the bar must not cross-fade (globals.css, data-room-step); the flag is set before each step
+  // and cleared once the change has settled. From the residence the bar still fades in with the interface.
+  useEffect(() => {
+    const id = setTimeout(
+      () => document.documentElement.removeAttribute("data-room-step"),
+      700,
+    );
+    return () => clearTimeout(id);
+  }, [index]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const step = stepForKey(e.key, document.documentElement.dir === "rtl" ? "rtl" : "ltr");
-      if (!step) return;
-      const to = step > 0 ? next : prev;
+      const el = e.target instanceof Element ? e.target : null;
+      const blocked =
+        !!el?.closest(
+          "input, textarea, select, [contenteditable], [role=dialog], dialog",
+        ) || !!document.querySelector("dialog[open]");
+      const dir = stepForEvent(
+        e,
+        document.documentElement.dir === "rtl" ? "rtl" : "ltr",
+        blocked,
+      );
+      if (!dir) return;
+      const { prev, next, step } = latest.current;
+      const to = dir > 0 ? next : prev;
       e.preventDefault();
-      go(to.href, null, to.image);
+      step(to);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
 
   const arrow = (to: Step, label: string, d: string) => (
     <Link
@@ -56,10 +87,19 @@ export function RoomBar({
       aria-label={label}
       onPointerEnter={() => intent(to.href, to.image)}
       onPointerDown={() => intent(to.href, to.image)}
-      onClick={(e) => takeOverClick(e, () => go(to.href, null, to.image))}
+      onClick={(e) => takeOverClick(e, () => step(to))}
       className="grid size-11 place-items-center rounded-xs border border-muted text-text transition-colors duration-150 hover:border-text"
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="rtl:-scale-x-100">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        aria-hidden
+        className="rtl:-scale-x-100"
+      >
         <path d={d} />
       </svg>
     </Link>
@@ -78,7 +118,11 @@ export function RoomBar({
         </div>
       </div>
       <div className="lg:ms-auto lg:w-96">
-        <ActionPair whatsappNumber={whatsappNumber} whatsappText={whatsappText} enquiry={{ unitCode, summary }} />
+        <ActionPair
+          whatsappNumber={whatsappNumber}
+          whatsappText={whatsappText}
+          enquiry={{ unitCode, summary }}
+        />
       </div>
     </div>
   );

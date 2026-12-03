@@ -8,18 +8,31 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Ltr } from "@/components/ui/Ltr";
 import { RoomBar } from "@/components/room/RoomBar";
 
-export default async function RoomPage({ params, searchParams }: PageProps<"/[locale]/b/[building]/residence/[type]/[room]">) {
-  const { locale, building: slug, type: typeSlug, room: roomSlug } = await params;
+export default async function RoomPage({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/b/[building]/residence/[type]/[room]">) {
+  const {
+    locale,
+    building: slug,
+    type: typeSlug,
+    room: roomSlug,
+  } = await params;
   setRequestLocale(locale);
   const l = locale as keyof L10n;
-  const [building, type] = await Promise.all([getBuilding(slug), getUnitType(slug, typeSlug)]);
+  const [building, type] = await Promise.all([
+    getBuilding(slug),
+    getUnitType(slug, typeSlug),
+  ]);
   if (!building?.published || !type) notFound();
   const room = type.rooms.find((r) => r.slug === roomSlug);
   if (!room) notFound();
 
   const { unit: code } = await searchParams;
   const [unit, project, t] = await Promise.all([
-    typeof code === "string" ? unitForResidence(slug, typeSlug, code) : undefined,
+    typeof code === "string"
+      ? unitForResidence(slug, typeSlug, code)
+      : undefined,
     getProject(),
     getTranslations(),
   ]);
@@ -27,18 +40,36 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[lo
   const query = unit ? `?unit=${unit.code}` : "";
   const residenceBase = `/b/${slug}/residence/${typeSlug}`;
   const { prev, next, index, total } = adjacentRooms(type.rooms, roomSlug);
-  const link = (r: typeof room) => ({ href: `${residenceBase}/${r.slug}${query}`, image: r.image });
+  const link = (r: typeof room) => ({
+    href: `${residenceBase}/${r.slug}${query}`,
+    image: r.image,
+  });
   const layout = type.name[l];
-  const summary = [building.name[l], unit && t("floor_label", { n: unit.floor }), unit?.code, layout].filter(Boolean).join(" · ");
+  const summary = [
+    building.name[l],
+    unit && t("floor_label", { n: unit.floor }),
+    unit?.code,
+    layout,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <main className="flex-1">
-      <Stage render={room.image} alt={`${room.name[l]}, ${layout}`} preload transitionClass="room-fade" />
+      <Stage
+        render={room.image}
+        alt={`${room.name[l]}, ${layout}`}
+        preload
+        transitionClass="room-fade"
+      />
       <StageOverlay>
         <div className="pointer-events-auto absolute start-4 top-14 lg:start-12 lg:top-18">
           <BackLink
             href={`${residenceBase}${query}`}
-            label={t.rich("back_to_residence", { unit: unit?.code ?? "none", ltr: (c) => <Ltr>{c}</Ltr> })}
+            label={t.rich("back_to_residence", {
+              unit: unit?.code ?? "none",
+              ltr: (c) => <Ltr>{c}</Ltr>,
+            })}
           />
         </div>
         <RoomBar
@@ -50,8 +81,16 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[lo
           whatsappNumber={project.whatsappNumber}
           whatsappText={
             unit
-              ? t("whatsapp_message_unit", { building: building.name[l], floor: unit.floor, unit: unit.code, layout })
-              : t("whatsapp_message_type", { building: building.name[l], layout })
+              ? t("whatsapp_message_unit", {
+                  building: building.name[l],
+                  floor: unit.floor,
+                  unit: unit.code,
+                  layout,
+                })
+              : t("whatsapp_message_type", {
+                  building: building.name[l],
+                  layout,
+                })
           }
           summary={summary}
           unitCode={unit?.code}

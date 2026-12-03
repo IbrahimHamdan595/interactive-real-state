@@ -104,6 +104,16 @@ body {
   animation-fill-mode: backwards;
 }
 
+/* Room to room (RoomBar sets data-room-step) the interface does not fade: the new bar replaces the old at once,
+   so there is no doubled text or buttons. From the residence the interface still cross-fades. */
+html[data-room-step]::view-transition-group(stage-ui),
+html[data-room-step]::view-transition-new(stage-ui) {
+  animation: none;
+}
+html[data-room-step]::view-transition-old(stage-ui) {
+  display: none;
+}
+
 /* Paint order, whatever the DOM order on either page: stage, then the interface, then the header. */
 ::view-transition-group(stage-ui) {
   z-index: 1;
