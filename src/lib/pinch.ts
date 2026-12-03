@@ -14,3 +14,12 @@ export function doubleTapZoom(scale: number, tap: Point, room: (s: number) => Po
   const clamp = (v: number, max: number) => Math.min(max, Math.max(-max, v));
   return { scale: zoom, x: clamp(tap.x * (1 - zoom), r.x), y: clamp(tap.y * (1 - zoom), r.y) };
 }
+
+// A press with its time (ms) and position (px).
+export type Press = Point & { t: number };
+
+// The second press of a double tap: within 300 ms and 40 px of the last tap. `prev` is a tap only if the finger
+// lifted without panning, so quick re-grabs while panning a zoomed cutaway never toggle the zoom.
+export function isDoubleTap(prev: Press | null, next: Press): boolean {
+  return !!prev && next.t - prev.t < 300 && Math.hypot(next.x - prev.x, next.y - prev.y) < 40;
+}

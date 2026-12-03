@@ -2,7 +2,7 @@
 
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { animate, motion, useDragControls, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
-import { doubleTapZoom, pinchScale } from "@/lib/pinch";
+import { doubleTapZoom, isDoubleTap, pinchScale, type Press } from "@/lib/pinch";
 
 type Point = { x: number; y: number };
 
@@ -11,7 +11,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 // The cutaway and its dots in one box with the render's aspect ratio, fitted inside the frame.
 // On touch: two fingers scale (pinchScale), one finger pans with Motion drag inside bounds, a double tap
-// zooms to 2× about the tapped point or back to 1× (doubleTapZoom), so one finger alone can zoom.
+// zooms to 2× about the tapped point or back to 1× (doubleTapZoom, isDoubleTap), so one finger alone can zoom.
 // Everything inside the box shares the one transform, so the dots stay on their rooms.
 export function PinchPanStage({
   width,
@@ -33,7 +33,9 @@ export function PinchPanStage({
   const reduce = useReducedMotion();
   const pointers = useRef(new Map<number, Point>());
   const pinch = useRef<{ distance: number; scale: number } | null>(null);
-  const lastTap = useRef(-Infinity);
+  // The last tap, recorded on release, and the current press while it still counts as one (moved under 10 px).
+  const lastTap = useRef<Press | null>(null);
+  const press = useRef<Press | null>(null);
   const [bounds, setBounds] = useState({ left: 0, right: 0, top: 0, bottom: 0 });
   // Room dots read --zoom to keep their size while the box scales.
   useMotionValueEvent(scale, "change", (s) => box.current?.style.setProperty("--zoom", String(s)));
@@ -54,7 +56,6 @@ export function PinchPanStage({
     animate(x, to.x, transition);
     animate(y, to.y, transition);
     setBounds(limits(to.scale));
-    lastTap.current = -Infinity; // a third tap starts a new pair
   };
 
   const down = (e: PointerEvent) => {
@@ -62,9 +63,14 @@ export function PinchPanStage({
     if (pointers.current.size === 2) {
       controls.cancel(); // the pinch takes over from a pan
       pinch.current = { distance: spread([...pointers.current.values()]), scale: scale.get() };
+      press.current = null;
     } else if (pointers.current.size === 1) {
-      if (e.timeStamp - lastTap.current < 300) return toggleZoom(e);
-      lastTap.current = e.timeStamp;
+      const at = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (isDoubleTap(lastTap.current, at)) {
+        press.current = null; // the pair's second press is no tap itself, so a third tap starts a new pair
+        return toggleZoom(e);
+      }
+      press.current = at;
       if (scale.get() > 1) controls.start(e);
     }
   };
@@ -72,6 +78,7 @@ export function PinchPanStage({
   const move = (e: PointerEvent) => {
     if (!pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (press.current && spread([press.current, { x: e.clientX, y: e.clientY }]) >= 10) press.current = null; // a pan
     if (!pinch.current || pointers.current.size < 2) return;
     const s = pinchScale(pinch.current.distance, spread([...pointers.current.values()]), pinch.current.scale);
     const l = limits(s);
@@ -84,6 +91,10 @@ export function PinchPanStage({
   const up = (e: PointerEvent) => {
     pointers.current.delete(e.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 0) {
+      lastTap.current = press.current && e.type === "pointerup" ? { ...press.current, t: e.timeStamp } : null;
+      press.current = null;
+    }
     setBounds(limits(scale.get()));
   };
 

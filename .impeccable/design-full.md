@@ -242,7 +242,7 @@ Flow: **Compound** (aerial) → **Tower** (one building) → **Residence** (one 
 - **DraggableSheet (phone Residence):**
   - Snap points: peek (floor, status, layout name and ActionPair visible), half, and full.
   - Drag with Motion; the keyboard moves between snap points.
-- **PinchPanStage (phone Residence):** pinch and pan the cutaway and its dots together as one transform. A double tap zooms to 2× about the tapped point, or back to 1× when zoomed, so one finger can zoom (WCAG 2.5.1).
+- **PinchPanStage (phone Residence):** pinch and pan the cutaway and its dots together as one transform. A double tap zooms to 2× about the tapped point, or back to 1× when zoomed, so one finger can zoom (WCAG 2.5.1). The second press must come within 300 ms and 40 px of a tap whose finger moved under 10 px, so quick re-grabs while panning never reset the zoom.
 - **RoomBar:** pinned to the bottom over the scrim.
   - Contents: room name (`display-md`), "2 / 4", previous and next (44 px, mirrored in Arabic), and the ActionPair.
   - Phones use two rows: the name with previous and next, then the ActionPair.
