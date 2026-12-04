@@ -5,8 +5,9 @@ import type { Building, FloorSummary, Project, Unit, UnitFilter, UnitRow, UnitTy
 import * as c from "./catalog.ts";
 
 // unstable_cache keeps the catalog across requests until an admin save calls updateTag("catalog").
+// revalidate: 60 bounds staleness when a tag write is lost or the data changes outside the admin.
 // React cache shares one read per request, so a cold cache opens one Mongo connection, not one per accessor.
-const getCatalog = cache(unstable_cache(loadCatalog, ["catalog"], { tags: ["catalog"] }));
+const getCatalog = cache(unstable_cache(loadCatalog, ["catalog"], { tags: ["catalog"], revalidate: 60 }));
 
 export async function getProject(): Promise<Project> {
   return c.projectOf(await getCatalog());
