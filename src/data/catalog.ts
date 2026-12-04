@@ -3,7 +3,7 @@ import type { Building, Catalog, FloorSummary, Project, Unit, UnitFilter, UnitRo
 // Pure reads over one loaded catalog; `@/data` wraps each with the cached catalog.
 // Live data can drift (a unit whose type was deleted), so a missing link skips the unit instead of throwing.
 const published = (c: Catalog, slug: string) => c.buildings.find((b) => b.slug === slug && b.published);
-const typeOf = (c: Catalog, u: Unit) => c.unitTypes.find((x) => x.slug === u.type);
+const typeOf = (c: Catalog, u: Unit) => c.unitTypes.find((x) => x.building === u.building && x.slug === u.type);
 
 export function projectOf(c: Catalog): Project {
   return c.project;

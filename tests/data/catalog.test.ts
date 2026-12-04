@@ -25,6 +25,18 @@ describe("catalog accessors", () => {
     expect(rows.map((r) => r.floor)).toEqual([4, 3, 2]);
   });
   it("never lists unpublished buildings", () => expect(listUnitsIn(mock, {}).some((r) => r.building === "c")).toBe(false));
+  it("resolves a unit's type within its own building when slugs repeat", () => {
+    const t = (building: string, bedrooms: number) => ({ ...unitTypes[0], building, slug: "x", bedrooms });
+    const c: Catalog = {
+      ...mock,
+      unitTypes: [t("a", 1), t("b", 2)],
+      units: [
+        { code: "A1", building: "a", floor: 1, type: "x", status: "available" },
+        { code: "B1", building: "b", floor: 1, type: "x", status: "available" },
+      ],
+    };
+    expect(listUnitsIn(c, {}).map((r) => [r.code, r.bedrooms])).toEqual([["A1", 1], ["B1", 2]]);
+  });
   it("matches a unit only to its own residence", () => {
     expect(unitForResidenceIn(mock, "a", "a1", "A7A")).toMatchObject({ code: "A7A" });
     expect(unitForResidenceIn(mock, "a", "a2", "A7A")).toBeUndefined();
