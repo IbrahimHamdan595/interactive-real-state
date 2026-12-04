@@ -1,6 +1,6 @@
 import type { Status, UnitFilter } from "@/data/types";
 
-const STATUSES: Status[] = ["available", "reserved", "sold"];
+export const STATUSES: Status[] = ["available", "reserved", "sold"];
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const int = (v: string | undefined) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : undefined);
 
