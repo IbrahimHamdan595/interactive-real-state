@@ -4,12 +4,14 @@ import { withDb } from "./db.ts";
 // One connection for the whole catalog; `@/data` caches the result under the "catalog" tag.
 export async function loadCatalog(): Promise<Catalog> {
   return withDb(async (db) => {
-    const all = <T>(name: string) => db.collection(name).find({}, { projection: { _id: 0 } }).toArray() as Promise<T[]>;
+    const all = <T>(name: string, projection: Record<string, 0 | 1> = { _id: 0 }) =>
+      db.collection(name).find({}, { projection }).toArray() as Promise<T[]>;
     const [projects, buildings, unitTypes, units] = await Promise.all([
       all<Project>("projects"),
       all<Building>("buildings"),
       all<UnitType>("unitTypes"),
-      all<Unit>("units"),
+      // Units reach client components whole, so only the fields the site uses (not updatedAt etc.).
+      all<Unit>("units", { _id: 0, code: 1, building: 1, floor: 1, type: 1, status: 1 }),
     ]);
     const project = projects[0];
     if (!project) throw new Error("catalog has no project");

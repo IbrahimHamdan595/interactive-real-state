@@ -24,11 +24,15 @@ beforeEach(() => {
   store.opens = 0;
 });
 
-it("reads the four collections in one withDb call, without _id", async () => {
+it("reads the four collections in one withDb call, without _id, and only the unit fields the site uses", async () => {
   await expect(loadCatalog()).resolves.toEqual({ project, buildings, unitTypes, units });
   expect(store.opens).toBe(1);
   expect(store.finds).toEqual(
-    ["projects", "buildings", "unitTypes", "units"].map((name) => [name, {}, { projection: { _id: 0 } }]),
+    ["projects", "buildings", "unitTypes", "units"].map((name) => [
+      name,
+      {},
+      { projection: name === "units" ? { _id: 0, code: 1, building: 1, floor: 1, type: 1, status: 1 } : { _id: 0 } },
+    ]),
   );
 });
 
