@@ -200,6 +200,10 @@ The user's frontend brief, [`docs/frontend-brief.md`](../../frontend-brief.md), 
     1. Add their email to the Access policy.
     2. Run `scripts/add-staff.ts` with the email and the role.
     3. While the Google OAuth client is in Testing mode, also add them as a Google test user.
+  - **Removing a staff member:**
+    1. Delete their `users` row. This cuts them off at once, because the app checks the row on every request. Plan 4's users screen adds a button for this step.
+    2. Remove them from the Access policy.
+    3. Revoke their Access sessions in Zero Trust.
   - Access team domain: `solitary-violet-1119.cloudflareaccess.com`. It is the JWT issuer, so renaming the team means changing `ACCESS_TEAM_DOMAIN`.
 - **Admin language [call]:** `/admin` is English only, with its own layout, and uses the DESIGN.md tokens in a dense working style. Arabic content fields come with the content admin (Plan 4).
 - **Roles [call]** (the spec names the roles but not their permissions):
@@ -380,8 +384,8 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
   - `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID`
   - `TURNSTILE_SECRET`
   - `IP_HASH_SALT`
-  - `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
   - R2 signing keys
+  - `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are not secrets: they are committed `vars` in `wrangler.jsonc`.
 - **Libraries:**
   - Already chosen: `next`, `react`, `next-intl`, `tailwindcss`, `zod`, `mongodb`, `@opennextjs/cloudflare`, `wrangler`, `aws4fetch`, `jose` (Access JWT), `posthog-js`.
   - Add anything else only with a reason.
