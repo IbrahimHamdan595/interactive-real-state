@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "zap-report.html"
+        ],
+        "createdAt": "2026-12-04T20:43:30.426Z",
+        "reason": "Agent: zap-report.html is the generated OWASP ZAP scan report (gitignored), not site UI"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "zap-report.html"
+        ],
+        "createdAt": "2026-12-04T20:43:30.443Z",
+        "reason": "Agent: zap-report.html is the generated OWASP ZAP scan report (gitignored), not site UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "zap-report.html"
+        ],
+        "createdAt": "2026-12-04T20:43:30.460Z",
+        "reason": "Agent: zap-report.html is the generated OWASP ZAP scan report (gitignored), not site UI"
+      }
+    ]
+  }
+}
