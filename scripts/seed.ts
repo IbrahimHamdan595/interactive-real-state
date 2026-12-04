@@ -1,5 +1,6 @@
 // Run: MONGODB_DB=compound-dev node --env-file=.dev.vars scripts/seed.ts
-// Idempotent: upserts by natural key and creates unique indexes. Never deletes or drops anything.
+// Idempotent: inserts only documents that are missing (by natural key) and creates unique indexes.
+// Never updates, deletes or drops anything, so re-running cannot overwrite live data such as unit statuses.
 import { connectClient } from "../src/server/db.ts";
 import { catalogDocs } from "../src/server/catalog-docs.ts";
 import { project, buildings, unitTypes, units } from "../src/data/mock.ts";
@@ -20,13 +21,12 @@ try {
     ["unitTypes", docs.unitTypes, (d) => ({ building: d.building, slug: d.slug })],
     ["units", docs.units, (d) => ({ code: d.code })],
   ];
-  let changed = 0;
+  let inserted = 0;
   for (const [name, list, key] of plan) {
     for (const d of list as Doc[]) {
-      // updateOne+$set, not replaceOne: Atlas reports replaceOne of an identical doc as modified, which hides idempotency.
-      // shortcut: $set never removes fields, so a field dropped or renamed in the mock stays in Mongo on reseed; switch to replaceOne with a document diff if the schema starts changing.
-      const r = await db.collection(name).updateOne(key(d), { $set: d }, { upsert: true });
-      changed += r.upsertedCount + r.modifiedCount;
+      // shortcut: existing documents are never touched, so a changed mock field does not reach Mongo on reseed; migrate with a one-off script when the schema changes.
+      const r = await db.collection(name).updateOne(key(d), { $setOnInsert: d }, { upsert: true });
+      inserted += r.upsertedCount;
     }
   }
   await db.collection("buildings").createIndex({ slug: 1 }, { unique: true });
@@ -35,7 +35,7 @@ try {
   await db.collection("users").createIndex({ email: 1 }, { unique: true });
   const n = (c: string) => db.collection(c).countDocuments();
   console.log(`projects ${await n("projects")}, buildings ${await n("buildings")}, unitTypes ${await n("unitTypes")}, units ${await n("units")}`);
-  console.log(`changed ${changed}`);
+  console.log(`inserted ${inserted}`);
 } catch (err) {
   const e = err as Error;
   console.error(`seed failed: ${e.name}: ${String(e.message).replace(/mongodb(\+srv)?:\/\/\S+/g, "<uri>")}`);
