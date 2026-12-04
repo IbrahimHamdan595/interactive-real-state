@@ -193,9 +193,15 @@ The user's frontend brief, [`docs/frontend-brief.md`](../../frontend-brief.md), 
 ### 6.1 Access and roles (A-04, security)
 
 - **Cloudflare Access** (Zero Trust) protects `/admin/*` and `/api/admin/*`. The app does not run its own login **[call]**, so it stores no passwords and no two-factor secrets.
-- **The app still verifies on every admin request.** It checks the `Cf-Access-Jwt-Assertion` JWT against the Access team's public keys and the application audience, reads the email, and loads the role from the `users` collection. A missing or invalid JWT, or no user row, returns 403.
-- **workers.dev is turned off,** so the app is reachable only through the protected custom domain.
-- **Two-factor login comes from the identity provider.** Staff sign in with a Google or Microsoft account that has 2-step verification required, or with Access's own MFA option if it fits. **[verify at build]**
+- **The app still verifies on every admin request.** It checks the `Cf-Access-Jwt-Assertion` JWT against the Access team's public keys and the application audience, reads the email, and loads the role from the `users` collection. A missing or invalid JWT, or no user row, gives the API a 403 and admin pages a 404 with no admin content.
+- **workers.dev is turned off at launch (Plan 6),** so the app is reachable only through the protected custom domain. Until then the Access app protects the workers.dev hostname's admin paths.
+- **Staff sign in with Google (decided 2026-12-03).** Each staff account must have Google 2-step verification on. Google is the only login method on the Access app, and its policy allows listed emails only.
+  - **Adding a staff member:**
+    1. Add their email to the Access policy.
+    2. Run `scripts/add-staff.ts` with the email and the role.
+    3. While the Google OAuth client is in Testing mode, also add them as a Google test user.
+  - Access team domain: `solitary-violet-1119.cloudflareaccess.com`. It is the JWT issuer, so renaming the team means changing `ACCESS_TEAM_DOMAIN`.
+- **Admin language [call]:** `/admin` is English only, with its own layout, and uses the DESIGN.md tokens in a dense working style. Arabic content fields come with the content admin (Plan 4).
 - **Roles [call]** (the spec names the roles but not their permissions):
 
 | Role | Can do |
@@ -289,6 +295,7 @@ The unit is filled in from where the form was opened and shown as text, not as a
 - **Serving:** Cloudflare Images transformations on the R2 originals, with `format=auto` (AVIF or WebP by browser), at widths 960, 1920 and 3840 (spec). Use the `next/image` loader that OpenNext documents, or build `/cdn-cgi/image/...` URLs directly.
   - About 50 originals at 3 widths is around 150 unique transformations a month, well inside the free 5,000.
   - Format doesn't count separately: AVIF and WebP at the same width count once.
+  - **Above 1,200 px, images are WebP (decided 2026-12-03).** Cloudflare doesn't make AVIF above that size, so the 1920 and 3840 widths are served as WebP. This is accepted.
 - **Studio masters:** high-quality JPEG files, not PNG or EXR, to keep uploads small and transforms fast. Check the Cloudflare Images input limits before the studio delivers. **[verify at build]**
 - **Open Graph images:** one per unit type, the cutaway at 1200 px wide, served through the same transformation (spec SEO target).
 
@@ -351,6 +358,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
   - **Never keep a module-level shared `MongoClient`.** Workers can't reuse I/O between requests, and the shared client pattern from Node tutorials errors. Create the client per request and close it in `after()`.
   - Each request then pays a new connection, about 300 ms per Cloudflare's docs. Visitor pages come from the page cache, so only admin actions, lead posts and cache misses pay it.
   - If measured latency hurts, move data access into a Durable Object that holds the connection. Cloudflare measures about 35 ms per query while it's warm.
+  - **Measured 2026-12-04:** with `"placement": { "region": "aws:eu-central-1" }` a new connection costs about 100 ms, against about 700 ms from Beirut, and the public page is no slower. Placement stays and no Durable Object is needed (`docs/spikes/2026-12-03-placement.md`).
 - **Server code layout:**
   - `src/server/{db,units,leads,media,auth,notify}.ts` hold all data access and rules.
   - Route handlers and server actions stay thin.
@@ -446,6 +454,17 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 | 8 | Hardening: budgets, devices, security checks, client training, go-live | Every non-functional target passes; the client completes the admin checklist alone |
 
 Launch includes the buildings whose renders arrived by week 5. The rest go live later through the admin, with no code change.
+
+**Plan series (renumbered 2026-12-03).** The weeks above are delivered as six implementation plans in `docs/superpowers/plans/`:
+
+| # | Plan | Covers | State |
+|---|---|---|---|
+| 1 | Foundation | Project setup, deploy, MongoDB spike | Done |
+| 2 | Viewer prototype | Compound → building → floor → residence → room, filters, visit form UI | Done |
+| 3 | Live data and admin login | MongoDB catalog, page cache, Access and roles, units status table, connection speed | Done: the exit test passed on the deployed Worker on 2026-12-04, with the change visible on the first load after the save |
+| 4 | Content admin | Media upload to R2, hotspot editor, buildings, unit types and rooms editing, users screen | |
+| 5 | Leads and alerts | Real enquiry storage, Turnstile, rate limit, 10 KB body limit, email and WhatsApp alerts, retry cron | |
+| 6 | Content and launch | Amenities and Location content, SEO, analytics, real-render budget, custom domain, workers.dev off, full CSP | |
 
 ## 16. Risks
 
