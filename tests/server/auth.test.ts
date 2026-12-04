@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, type JWTVerifyGetKey } from "jose";
 
 const ISS = "https://team.cloudflareaccess.com";
@@ -75,6 +75,8 @@ beforeEach(() => {
   db.fail = false;
   jwks.urls = [];
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 // verifyAccessJwt
 
@@ -222,4 +224,14 @@ it("never logs the token or the email", async () => {
   await withToken({ email: "owner@x.co" });
   await requireStaff(["owner"]);
   for (const s of spies) expect(s).not.toHaveBeenCalled();
+});
+
+it("logs a non-AccessDenied failure as a fixed message and the error name only", async () => {
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  const warn = vi.spyOn(console, "warn");
+  await withToken({ email: "owner@x.co" });
+  db.fail = true;
+  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+  expect(spy.mock.calls).toEqual([["auth: staff check failed", "Error"]]);
+  expect(warn).not.toHaveBeenCalled();
 });

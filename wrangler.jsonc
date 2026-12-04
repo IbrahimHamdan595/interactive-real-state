@@ -13,6 +13,7 @@
   "d1_databases": [
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "compound-site-tags", "database_id": "6dca7eb7-98d2-4066-89ce-54f4d18f4036" }
   ],
+  "observability": { "enabled": true },
   "images": { "binding": "IMAGES" },
   "placement": { "region": "aws:eu-central-1" },
   "vars": { "MONGODB_DB": "compound-dev", "ACCESS_TEAM_DOMAIN": "https://solitary-violet-1119.cloudflareaccess.com", "ACCESS_AUD": "e57e0b5a24829fff051a9caf8ad8ac7155f9808bd171f54b84517f183c17fd16" }

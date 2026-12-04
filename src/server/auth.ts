@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { withDb } from "./db.ts";
 
@@ -32,7 +33,7 @@ export function devBypassEmail(host: string, devEmail: string | undefined): stri
   return devEmail && (hostname === "localhost" || hostname === "127.0.0.1") ? devEmail : null;
 }
 
-// Every failure becomes AccessDenied, and nothing is logged: the token and the email never reach logs.
+// Every failure becomes AccessDenied. Only the error name is logged for unexpected failures: never the token, email or message.
 export async function requireStaff(allowed: Role[]): Promise<Staff> {
   try {
     // First, so a page guarded only by requireStaff is always dynamic, never prerendered as a static 404.
@@ -47,7 +48,9 @@ export async function requireStaff(allowed: Role[]): Promise<Staff> {
     const user = await withDb((db) => db.collection<Staff>("users").findOne({ email }));
     if (!user || !allowed.includes(user.role)) throw new AccessDenied();
     return { email: user.email, role: user.role };
-  } catch {
+  } catch (e) {
+    unstable_rethrow(e);
+    if (!(e instanceof AccessDenied)) console.error("auth: staff check failed", e instanceof Error ? e.name : "unknown");
     throw new AccessDenied();
   }
 }
