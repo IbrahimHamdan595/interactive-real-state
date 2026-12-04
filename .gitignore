@@ -49,3 +49,7 @@ next-env.d.ts
 
 # playwright-cli scratch
 .playwright-cli/
+
+# ZAP scan output
+zap-report.html
+zap-report.json
