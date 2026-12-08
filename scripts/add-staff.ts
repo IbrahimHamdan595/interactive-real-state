@@ -2,15 +2,14 @@
 // Upserts one staff user by lower-cased email. Prints only "added <role>": the email stays out of logs and git.
 import { connectClient } from "../src/server/db.ts";
 import type { Role } from "../src/server/auth.ts";
+import { parseStaffInput, ROLES } from "../src/lib/staff.ts";
 
-const roles: Role[] = ["owner", "sales", "editor"];
 const [rawEmail, rawRole] = process.argv.slice(2);
-const email = rawEmail?.trim().toLowerCase();
-const role = roles.find((r) => r === rawRole);
 // Arguments are checked before the environment, so a bad call never connects.
-if (!email || !rawRole) { console.error("usage: add-staff.ts <email> <owner|sales|editor>"); process.exit(1); }
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { console.error("invalid email"); process.exit(1); }
-if (!role) { console.error("role must be owner, sales or editor"); process.exit(1); }
+if (!rawEmail?.trim() || !rawRole) { console.error("usage: add-staff.ts <email> <owner|sales|editor>"); process.exit(1); }
+const input = parseStaffInput(rawEmail, rawRole);
+if (!input) { console.error(ROLES.includes(rawRole as Role) ? "invalid email" : "role must be owner, sales or editor"); process.exit(1); }
+const { email, role } = input;
 
 const { MONGODB_URI, MONGODB_DB } = process.env;
 if (!MONGODB_URI) { console.error("MONGODB_URI is not set"); process.exit(1); }
