@@ -15,7 +15,7 @@ export function toImagePoint(client: Point, box: { left: number; top: number; wi
   };
 }
 
-// Untrusted shapes from the client: a list of objects whose ids are known and unique.
+// Untrusted shapes from the client: a list with every id exactly once, so a save can never drop a shape it left out.
 function shapesOf(input: unknown, ids: Set<string>): { id: string; points: unknown }[] | null {
   if (!Array.isArray(input)) return null;
   const seen = new Set<string>();
@@ -24,7 +24,7 @@ function shapesOf(input: unknown, ids: Set<string>): { id: string; points: unkno
     if (typeof id !== "string" || !ids.has(id) || seen.has(id)) return null;
     seen.add(id);
   }
-  return input;
+  return seen.size === ids.size ? input : null;
 }
 
 export function parseOutlines(input: unknown, ids: Set<string>, size: Size): { id: string; d: string }[] | null {

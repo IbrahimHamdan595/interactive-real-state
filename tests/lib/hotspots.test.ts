@@ -18,11 +18,24 @@ it("parses outlines: known ids, closed polygons or empty", () => {
     expect(parseOutlines(bad, ids, size)).toBeNull();
 });
 
+it("parses outlines only when every id is there", () => {
+  const ids = new Set(["a", "b"]);
+  expect(parseOutlines([{ id: "a", points: tri.slice(0, 2) }, { id: "b", points: [] }], ids, size)).toBeNull();
+  expect(parseOutlines([{ id: "a", points: tri }], ids, size)).toBeNull();
+  expect(parseOutlines([], ids, size)).toBeNull();
+});
+
 it("parses dots: one point inside the image, rounded", () => {
   const ids = new Set(["living", "bed"]);
   expect(parseDots([{ id: "living", points: [{ x: 10.4, y: 20.6 }] }, { id: "bed", points: [{ x: 3840, y: 0 }] }], ids, size))
     .toEqual([{ id: "living", x: 10, y: 21 }, { id: "bed", x: 3840, y: 0 }]);
-  const one = (points: unknown) => [{ id: "living", points }];
+  const one = (points: unknown) => [{ id: "living", points }, { id: "bed", points: [{ x: 1, y: 1 }] }];
   for (const bad of [one([]), one([{ x: 1, y: 1 }, { x: 2, y: 2 }]), one([{ x: 3841, y: 1 }]), one([{ x: 1, y: -1 }]), one([{ x: "1", y: 1 }]), [{ id: "z", points: [{ x: 1, y: 1 }] }], [...one([{ x: 1, y: 1 }]), ...one([{ x: 2, y: 2 }])], "x", null])
     expect(parseDots(bad, ids, size)).toBeNull();
+});
+
+it("parses dots only when every id is there", () => {
+  const ids = new Set(["living", "bed"]);
+  expect(parseDots([{ id: "living", points: [{ x: 1, y: 1 }] }], ids, size)).toBeNull();
+  expect(parseDots([], ids, size)).toBeNull();
 });

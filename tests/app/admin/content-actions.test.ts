@@ -75,27 +75,30 @@ it("logs a thrown write by error name only", async () => {
 });
 
 describe("saveBuildingOutlines", () => {
-  // The mock aerial is 3840 × 2160 and its buildings are a, b and c.
+  // The mock aerial is 3840 × 2160 and its buildings are a, b and c; a save lists every one of them.
   const tri = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+  const all = (a: unknown) => [{ id: "a", points: a }, { id: "b", points: [] }, { id: "c", points: [] }];
 
   it("checks owner and editor, writes the parsed outlines, then updates the tag once", async () => {
-    await expect(saveBuildingOutlines([{ id: "a", points: tri }, { id: "b", points: [] }])).resolves.toEqual({ ok: true });
+    await expect(saveBuildingOutlines(all(tri))).resolves.toEqual({ ok: true });
     expect(t.calls).toEqual([["owner", "editor"]]);
-    expect(t.outlined).toEqual([[[{ id: "a", d: "M 0 0 L 10 0 L 10 10 Z" }, { id: "b", d: "" }], "ed@x.co"]]);
+    expect(t.outlined).toEqual([[[{ id: "a", d: "M 0 0 L 10 0 L 10 10 Z" }, { id: "b", d: "" }, { id: "c", d: "" }], "ed@x.co"]]);
     expect(t.tags).toEqual(["catalog"]);
   });
 
   it("writes nothing on AccessDenied", async () => {
     t.deny = true;
-    await expect(saveBuildingOutlines([{ id: "a", points: tri }])).resolves.toEqual({ ok: false });
+    await expect(saveBuildingOutlines(all(tri))).resolves.toEqual({ ok: false });
     expect(t.outlined).toEqual([]);
     expect(t.tags).toEqual([]);
   });
 
   it.each([
-    ["an unknown building", [{ id: "zzz", points: tri }]],
-    ["a point outside the aerial", [{ id: "a", points: [...tri.slice(0, 2), { x: 3841, y: 0 }] }]],
-    ["an open outline", [{ id: "a", points: tri.slice(0, 2) }]],
+    ["an unknown building", [...all(tri), { id: "zzz", points: tri }]],
+    ["a point outside the aerial", all([...tri.slice(0, 2), { x: 3841, y: 0 }])],
+    ["an open outline", all(tri.slice(0, 2))],
+    ["a subset of the buildings", all(tri).slice(0, 2)],
+    ["an empty list", []],
     ["not a list", { id: "a", points: tri }],
   ])("writes nothing for %s", async (_, shapes) => {
     await expect(saveBuildingOutlines(shapes)).resolves.toEqual({ ok: false });
@@ -105,10 +108,11 @@ describe("saveBuildingOutlines", () => {
 
   it("updates no tag when the write fails, and logs a throw by name only", async () => {
     t.result = { ok: false };
-    await expect(saveBuildingOutlines([])).resolves.toEqual({ ok: false });
+    await expect(saveBuildingOutlines(all([]))).resolves.toEqual({ ok: false });
+    expect(t.outlined).toHaveLength(1);
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     t.result = Promise.reject(new TypeError("secret host"));
-    await expect(saveBuildingOutlines([])).resolves.toEqual({ ok: false });
+    await expect(saveBuildingOutlines(all([]))).resolves.toEqual({ ok: false });
     expect(spy.mock.calls).toEqual([["admin: outline write failed", "TypeError"]]);
     expect(t.tags).toEqual([]);
     spy.mockRestore();
