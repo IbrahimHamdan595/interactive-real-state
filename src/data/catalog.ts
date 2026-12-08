@@ -20,7 +20,8 @@ export function buildingIn(c: Catalog, slug: string): Building | undefined {
 export function floorSummariesIn(c: Catalog, building: string): FloorSummary[] {
   const b = published(c, building);
   if (!b) return [];
-  return [...b.floors]
+  return b.floors
+    .filter((f) => f.d !== "") // not drawn yet
     .sort((x, y) => y.number - x.number)
     .map((floor) => {
       const us = c.units

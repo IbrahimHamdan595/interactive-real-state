@@ -36,7 +36,18 @@ describe("catalog accessors", () => {
   });
   it("floor summaries skip a unit whose type is missing", () => {
     const c: Catalog = { ...mock, units: [{ code: "A1Z", building: "a", floor: 1, type: "gone", status: "available" }] };
-    expect(floorSummariesIn(c, "a").every((f) => f.units.length === 0)).toBe(true);
+    const floors = floorSummariesIn(c, "a");
+    expect(floors.length).toBeGreaterThan(0);
+    expect(floors.every((f) => f.units.length === 0)).toBe(true);
+  });
+  it("floor summaries skip floors with no outline yet", () => {
+    const a = mock.buildings.find((b) => b.slug === "a")!;
+    const undrawn = { number: 99, d: "" };
+    const c: Catalog = { ...mock, buildings: mock.buildings.map((b) => (b === a ? { ...a, floors: [...a.floors, undrawn] } : b)) };
+    const numbers = floorSummariesIn(c, "a").map((f) => f.floor.number);
+    expect(numbers).toEqual(floorSummariesIn(mock, "a").map((f) => f.floor.number));
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers).not.toContain(99);
   });
   it("resolves a unit's type within its own building when slugs repeat", () => {
     const t = (building: string, bedrooms: number) => ({ ...unitTypes[0], building, slug: "x", bedrooms });
