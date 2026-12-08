@@ -19,13 +19,18 @@ vi.mock("@/server/content", () => ({
   updateBuilding: async (...a: unknown[]) => (t.writes.push(["updateBuilding", ...a]), t.result),
   insertFloor: async (...a: unknown[]) => (t.writes.push(["insertFloor", ...a]), t.result),
   deleteFloor: async (...a: unknown[]) => (t.writes.push(["deleteFloor", ...a]), t.result),
+  updateUnitType: async (...a: unknown[]) => (t.writes.push(["updateUnitType", ...a]), t.result),
+  insertRoom: async (...a: unknown[]) => (t.writes.push(["insertRoom", ...a]), t.result),
+  updateRoomName: async (...a: unknown[]) => (t.writes.push(["updateRoomName", ...a]), t.result),
+  deleteRoom: async (...a: unknown[]) => (t.writes.push(["deleteRoom", ...a]), t.result),
+  updateRoomDots: async (...a: unknown[]) => (t.writes.push(["updateRoomDots", ...a]), t.result),
   updateFloorOutlines: async (...a: unknown[]) => (t.writes.push(["updateFloorOutlines", ...a]), t.result),
 }));
 vi.mock("@/data", () => ({ getCatalog: async () => ({ project, buildings, unitTypes, units }) }));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env: { MEDIA_PREFIX: "dev/sample-compound" } }) }));
 vi.mock("next/cache", () => ({ updateTag: (x: string) => t.tags.push(x) }));
 
-import { addFloor, removeFloor, saveBuilding, saveBuildingOutlines, saveFloorOutlines, setImage } from "@/app/admin/content-actions";
+import { addFloor, addRoom, removeFloor, removeRoom, saveBuilding, saveBuildingOutlines, saveFloorOutlines, saveRoomDots, saveRoomName, saveUnitType, setImage } from "@/app/admin/content-actions";
 
 const key = `dev/sample-compound/${"a".repeat(64)}.jpg`;
 
@@ -219,5 +224,99 @@ describe("building and floor actions", () => {
   it("writes the floor outlines as ids and paths", async () => {
     await saveFloorOutlines("a", floorsOf(tri));
     expect(t.writes[0]).toEqual(["updateFloorOutlines", "a", [{ id: "1", d: "M 0 0 L 10 0 L 10 10 Z" }, ...Array.from({ length: 7 }, (_, i) => ({ id: String(i + 2), d: "" }))], "ed@x.co"]);
+  });
+});
+
+describe("unit type and room actions", () => {
+  const form = (o: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(o)) f.set(k, v);
+    return f;
+  };
+  const details = { name_en: "Type A1", name_ar: "النمط A1", description_en: "One.\nTwo.", description_ar: "واحد.\nاثنان.", bedrooms: "2", baths: "2", areaSqm: "118" };
+  const add = { name_en: "Balcony", name_ar: "الشرفة", key };
+  const rename = { name_en: "Lounge", name_ar: "الصالة" };
+  const allDots = (living: unknown) => ["living", "kitchen", "bedroom", "bath"].map((id) => ({ id, points: [id === "living" ? living : { x: 5, y: 6 }] }));
+
+  const calls: [string, () => Promise<unknown>, string][] = [
+    ["saveUnitType", () => saveUnitType("a", "a1", null, form(details)), "updateUnitType"],
+    ["addRoom", () => addRoom("a", "a1", form(add)), "insertRoom"],
+    ["saveRoomName", () => saveRoomName("a", "a1", "living", null, form(rename)), "updateRoomName"],
+    ["removeRoom", () => removeRoom("a", "a1", "living", null, form({})), "deleteRoom"],
+    ["saveRoomDots", () => saveRoomDots("a", "a1", allDots({ x: 10, y: 20 })), "updateRoomDots"],
+  ];
+
+  it.each(calls)("%s checks owner and editor, writes, then updates the tag once", async (_, call, write) => {
+    await expect(call()).resolves.toMatchObject({ ok: true });
+    expect(t.calls).toEqual([["owner", "editor"]]);
+    expect(t.writes.map((w) => w[0])).toEqual([write]);
+    expect(t.tags).toEqual(["catalog"]);
+  });
+
+  it.each(calls)("%s writes nothing on AccessDenied", async (_, call) => {
+    t.deny = true;
+    await expect(call()).resolves.toMatchObject({ ok: false });
+    expect(t.writes).toEqual([]);
+    expect(t.tags).toEqual([]);
+  });
+
+  it.each(calls)("%s updates no tag when the write fails, and logs a throw by name only", async (_, call) => {
+    t.result = { ok: false };
+    await expect(call()).resolves.toMatchObject({ ok: false });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    t.result = Promise.reject(new TypeError("secret host"));
+    await expect(call()).resolves.toMatchObject({ ok: false });
+    expect(spy.mock.calls.map((c) => c[1])).toEqual(["TypeError"]);
+    expect(t.tags).toEqual([]);
+    spy.mockRestore();
+  });
+
+  it("passes the parsed details and the staff email", async () => {
+    await saveUnitType("a", "a1", null, form(details));
+    await addRoom("a", "a1", form(add));
+    await saveRoomName("a", "a1", "living", null, form(rename));
+    await saveRoomDots("a", "a1", allDots({ x: 10.4, y: 20 }));
+    expect(t.writes).toEqual([
+      ["updateUnitType", "a", "a1", { name: { en: "Type A1", ar: "النمط A1" }, description: { en: "One.\nTwo.", ar: "واحد.\nاثنان." }, bedrooms: 2, baths: 2, areaSqm: 118 }, "ed@x.co"],
+      ["insertRoom", "a", "a1", { en: "Balcony", ar: "الشرفة" }, key, "ed@x.co"],
+      ["updateRoomName", "a", "a1", "living", { en: "Lounge", ar: "الصالة" }, "ed@x.co"],
+      ["updateRoomDots", "a", "a1", [{ id: "living", x: 10, y: 20 }, { id: "kitchen", x: 5, y: 6 }, { id: "bedroom", x: 5, y: 6 }, { id: "bath", x: 5, y: 6 }], "ed@x.co"],
+    ]);
+  });
+
+  it.each([
+    ["saveUnitType with an area of 5", () => saveUnitType("a", "a1", null, form({ ...details, areaSqm: "5" })), "Fill in English and Arabic (names up to 80 characters, descriptions up to 600). Bedrooms and baths are 0–10; area is 10–2,000 m²."],
+    ["saveUnitType with no Arabic description", () => saveUnitType("a", "a1", null, form({ ...details, description_ar: "" })), "Fill in English and Arabic (names up to 80 characters, descriptions up to 600). Bedrooms and baths are 0–10; area is 10–2,000 m²."],
+    ["addRoom with an Arabic-only English name", () => addRoom("a", "a1", form({ ...add, name_en: "الشرفة" })), "Use Latin letters or digits in the English name."],
+    ["addRoom with no Arabic name", () => addRoom("a", "a1", form({ ...add, name_ar: "" })), "Fill in English and Arabic (names up to 80 characters, descriptions up to 600). Bedrooms and baths are 0–10; area is 10–2,000 m²."],
+    ["addRoom with a name that exists", () => addRoom("a", "a1", form({ ...add, name_en: "Living" })), "A room with this English name already exists."],
+    ["saveRoomName with no Arabic name", () => saveRoomName("a", "a1", "living", null, form({ ...rename, name_ar: "" })), "Fill in English and Arabic (names up to 80 characters, descriptions up to 600). Bedrooms and baths are 0–10; area is 10–2,000 m²."],
+  ])("writes nothing for %s", async (_, call, message) => {
+    await expect(call()).resolves.toEqual({ ok: false, message });
+    expect(t.writes).toEqual([]);
+    expect(t.tags).toEqual([]);
+  });
+
+  it.each([
+    ["addRoom with a key outside the prefix", () => addRoom("a", "a1", form({ ...add, key: `other/${"a".repeat(64)}.jpg` }))],
+    ["saveUnitType for an unknown type", () => saveUnitType("a", "zzz", null, form(details))],
+    ["saveUnitType for another building's type", () => saveUnitType("b", "a1", null, form(details))],
+    ["addRoom for an unknown type", () => addRoom("a", "zzz", form(add))],
+    ["saveRoomName for an unknown room", () => saveRoomName("a", "a1", "zzz", null, form(rename))],
+    ["removeRoom for an unknown room", () => removeRoom("a", "a1", "zzz", null, form({}))],
+    ["saveRoomDots for an unknown type", () => saveRoomDots("a", "zzz", [])],
+    ["saveRoomDots with a subset of the rooms", () => saveRoomDots("a", "a1", allDots({ x: 1, y: 1 }).slice(1))],
+    ["saveRoomDots with a dot outside the cutaway", () => saveRoomDots("a", "a1", allDots({ x: 3841, y: 0 }))],
+    ["saveRoomDots with two points", () => saveRoomDots("a", "a1", allDots({ x: 1, y: 1 }).map((s) => ({ ...s, points: [...s.points, { x: 2, y: 2 }] })))],
+  ])("%s writes nothing", async (_, call) => {
+    await expect(call()).resolves.toMatchObject({ ok: false });
+    expect(t.writes).toEqual([]);
+    expect(t.tags).toEqual([]);
+  });
+
+  it("shows the plain copy for room-exists from the write", async () => {
+    t.result = { ok: false, error: "room-exists" };
+    await expect(addRoom("a", "a1", form(add))).resolves.toEqual({ ok: false, message: "A room with this English name already exists." });
+    expect(t.tags).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import type { Building, Floor, L10n, Render, Room } from "../data/types.ts";
 import { scalePath } from "../lib/geometry.ts";
-import { canPublish, rescale, type Slot } from "../lib/content.ts";
+import { canPublish, rescale, roomSlug, type Slot } from "../lib/content.ts";
 import { PROJECTIONS } from "./catalog.ts";
 import { withDb } from "./db.ts";
 
@@ -99,6 +99,58 @@ export async function updateFloorOutlines(slug: string, outlines: { id: string; 
     const d = new Map(outlines.map((o) => [o.id, o.d]));
     const floors = (doc.floors as Floor[]).map((f) => ({ ...f, d: d.get(String(f.number)) ?? f.d }));
     const res = await db.collection("buildings").updateOne({ slug }, { $set: { floors, ...stampOf(by) } });
+    return { ok: res.matchedCount > 0 };
+  });
+}
+
+const typeFilter = (building: string, type: string) => ({ building, slug: type });
+
+export async function updateUnitType(building: string, type: string, details: { name: L10n; description: L10n; bedrooms: number; baths: number; areaSqm: number }, by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const res = await db.collection("unitTypes").updateOne(typeFilter(building, type), { $set: { ...details, ...stampOf(by) } });
+    return { ok: res.matchedCount > 0 };
+  });
+}
+
+// The room's slug comes from its English name; the dot starts at the cutaway's centre. The filter refuses a slug the type already has.
+export async function insertRoom(building: string, type: string, name: L10n, key: string, by: string): Promise<{ ok: true; slug: string } | { ok: false; error?: "room-exists" }> {
+  return withDb(async (db) => {
+    const media = await db.collection("media").findOne({ key }, { projection: { _id: 0, width: 1, height: 1 } });
+    const doc = await db.collection("unitTypes").findOne(typeFilter(building, type), { projection: { _id: 0, cutaway: 1, rooms: 1 } });
+    if (!media || !doc) return { ok: false };
+    const slug = roomSlug(name, (doc.rooms as Room[] | undefined ?? []).map((r) => r.slug));
+    if (!slug) return { ok: false, error: "room-exists" };
+    const { width, height } = media as unknown as { width: number; height: number };
+    const cutaway = doc.cutaway as Render;
+    const room: Room = { slug, name, image: { src: `/media/${key}`, width, height }, dotX: Math.round(cutaway.width / 2), dotY: Math.round(cutaway.height / 2) };
+    const res = await db.collection("unitTypes").updateOne({ ...typeFilter(building, type), "rooms.slug": { $ne: slug } }, { $push: { rooms: room }, $set: stampOf(by) } as never);
+    return res.matchedCount > 0 ? { ok: true, slug } : { ok: false, error: "room-exists" };
+  });
+}
+
+export async function updateRoomName(building: string, type: string, room: string, name: L10n, by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const res = await db.collection("unitTypes").updateOne(typeFilter(building, type), { $set: { "rooms.$[r].name": name, ...stampOf(by) } }, { arrayFilters: [{ "r.slug": room }] });
+    return { ok: res.matchedCount > 0 };
+  });
+}
+
+// The still stays in storage.
+export async function deleteRoom(building: string, type: string, room: string, by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const res = await db.collection("unitTypes").updateOne(typeFilter(building, type), { $pull: { rooms: { slug: room } }, $set: stampOf(by) } as never);
+    return { ok: res.matchedCount > 0 };
+  });
+}
+
+// Replaces only each room's dot; ids are room slugs.
+export async function updateRoomDots(building: string, type: string, dots: { id: string; x: number; y: number }[], by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const doc = await db.collection("unitTypes").findOne(typeFilter(building, type), { projection: { _id: 0, rooms: 1 } });
+    if (!doc) return { ok: false };
+    const at = new Map(dots.map((d) => [d.id, d]));
+    const rooms = (doc.rooms as Room[]).map((r) => ({ ...r, dotX: at.get(r.slug)?.x ?? r.dotX, dotY: at.get(r.slug)?.y ?? r.dotY }));
+    const res = await db.collection("unitTypes").updateOne(typeFilter(building, type), { $set: { rooms, ...stampOf(by) } });
     return { ok: res.matchedCount > 0 };
   });
 }

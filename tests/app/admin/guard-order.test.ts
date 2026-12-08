@@ -23,6 +23,7 @@ import AdminPage from "@/app/admin/page";
 import CompoundPage from "@/app/admin/compound/page";
 import BuildingsPage from "@/app/admin/buildings/page";
 import BuildingPage from "@/app/admin/buildings/[building]/page";
+import UnitTypePage from "@/app/admin/buildings/[building]/types/[type]/page";
 
 // Every later task adds its pages here.
 const rows: [string, () => unknown][] = [
@@ -31,6 +32,7 @@ const rows: [string, () => unknown][] = [
   ["compound page", () => CompoundPage()],
   ["buildings page", () => BuildingsPage()],
   ["building page", () => BuildingPage({ params: Promise.resolve({ building: "a" }) } as never)],
+  ["unit type page", () => UnitTypePage({ params: Promise.resolve({ building: "a", type: "a1" }) } as never)],
 ];
 
 beforeEach(() => {

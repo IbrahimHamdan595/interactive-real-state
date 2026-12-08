@@ -55,3 +55,17 @@ export function parseBuildingDetails(form: FormData): { name: L10n; sortOrder: n
 
 // Visitors need a tower render to land on and one outlined floor to open.
 export const canPublish = (b: Building) => !!b.tower && b.floors.some((f) => f.d !== "");
+
+export function parseUnitTypeDetails(form: FormData): { name: L10n; description: L10n; bedrooms: number; baths: number; areaSqm: number } | null {
+  const name = l10nField(form, "name", TEXT_MAX.name);
+  const description = l10nField(form, "description", TEXT_MAX.description);
+  const bedrooms = intField(form, "bedrooms", 0, 10);
+  const baths = intField(form, "baths", 0, 10);
+  const areaSqm = intField(form, "areaSqm", 10, 2000);
+  return name && description && bedrooms !== null && baths !== null && areaSqm !== null ? { name, description, bedrooms, baths, areaSqm } : null;
+}
+
+export function roomSlug(name: L10n, taken: string[]): string | null {
+  const slug = slugify(name.en);
+  return slug && !taken.includes(slug) ? slug : null;
+}

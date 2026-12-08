@@ -13,7 +13,7 @@ vi.mock("@/server/db", () => ({
     }),
 }));
 
-import { assignImage, deleteFloor, insertFloor, updateBuilding, updateBuildingOutlines, updateFloorOutlines } from "@/server/content";
+import { assignImage, deleteFloor, deleteRoom, insertFloor, insertRoom, updateBuilding, updateBuildingOutlines, updateFloorOutlines, updateRoomDots, updateRoomName, updateUnitType } from "@/server/content";
 
 const key = `dev/sample-compound/${"a".repeat(64)}.png`;
 const src = `/media/${key}`;
@@ -139,5 +139,67 @@ describe("buildings and floors", () => {
 
   it("is { ok: false } when the building is missing", async () => {
     await expect(updateFloorOutlines("zzz", [], by)).resolves.toEqual({ ok: false });
+  });
+});
+
+describe("unit types and rooms", () => {
+  const name = { en: "Balcony", ar: "الشرفة" };
+  const filter = { building: "a", slug: "a1" };
+
+  it("saves exactly the details and the stamp", async () => {
+    const details = { name, description: name, bedrooms: 2, baths: 1, areaSqm: 90 };
+    await expect(updateUnitType("a", "a1", details, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[filter, { $set: { ...details, ...stamp } }]]);
+    db.matched = 0;
+    await expect(updateUnitType("a", "a1", details, by)).resolves.toEqual({ ok: false });
+  });
+
+  it("pushes a room with its dot at the cutaway's centre, unless the slug exists", async () => {
+    db.docs.unitTypes = { cutaway: { src: "x", width: 3840, height: 2160 } };
+    await expect(insertRoom("a", "a1", name, key, by)).resolves.toEqual({ ok: true, slug: "balcony" });
+    expect(db.updates).toEqual([
+      [{ ...filter, "rooms.slug": { $ne: "balcony" } }, { $push: { rooms: { slug: "balcony", name, image: { src, width: 3840, height: 2160 }, dotX: 1920, dotY: 1080 } }, $set: stamp }],
+    ]);
+  });
+
+  it("rounds an odd centre", async () => {
+    db.docs.unitTypes = { cutaway: { src: "x", width: 3841, height: 2161 } };
+    await insertRoom("a", "a1", name, key, by);
+    expect((db.updates[0][1] as { $push: { rooms: { dotX: number; dotY: number } } }).$push.rooms).toMatchObject({ dotX: 1921, dotY: 1081 });
+  });
+
+  it("is { ok: false } for a missing media document, with no write", async () => {
+    db.docs.unitTypes = { cutaway: { src: "x", width: 3840, height: 2160 } };
+    db.media = null;
+    await expect(insertRoom("a", "a1", name, key, by)).resolves.toEqual({ ok: false });
+    expect(db.updates).toEqual([]);
+  });
+
+  it("is room-exists when nothing matches", async () => {
+    db.docs.unitTypes = { cutaway: { src: "x", width: 3840, height: 2160 } };
+    db.matched = 0;
+    await expect(insertRoom("a", "a1", name, key, by)).resolves.toEqual({ ok: false, error: "room-exists" });
+  });
+
+  it("renames a room through arrayFilters", async () => {
+    await expect(updateRoomName("a", "a1", "living", name, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[filter, { $set: { "rooms.$[r].name": name, ...stamp } }, { arrayFilters: [{ "r.slug": "living" }] }]]);
+  });
+
+  it("pulls a room by slug", async () => {
+    await expect(deleteRoom("a", "a1", "living", by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[filter, { $pull: { rooms: { slug: "living" } }, $set: stamp }]]);
+  });
+
+  it("changes only dotX and dotY", async () => {
+    const room = { slug: "living", name, image: { src: "x", width: 1, height: 1 }, dotX: 1, dotY: 2 };
+    db.docs.unitTypes = { rooms: [room, { ...room, slug: "bath", dotX: 5, dotY: 6 }] };
+    await expect(updateRoomDots("a", "a1", [{ id: "living", x: 10, y: 20 }], by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[filter, { $set: { rooms: [{ ...room, dotX: 10, dotY: 20 }, { ...room, slug: "bath", dotX: 5, dotY: 6 }], ...stamp } }]]);
+  });
+
+  it("is { ok: false } for a missing unit type", async () => {
+    await expect(updateRoomDots("a", "zzz", [], by)).resolves.toEqual({ ok: false });
+    await expect(insertRoom("a", "zzz", name, key, by)).resolves.toEqual({ ok: false });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildings, project, unitTypes, units } from "@/data/mock";
-import { canPublish, intField, l10nField, parseBuildingDetails, rescale, slotExists, slugify } from "@/lib/content";
+import { canPublish, intField, l10nField, parseBuildingDetails, parseUnitTypeDetails, rescale, roomSlug, slotExists, slugify } from "@/lib/content";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -77,4 +77,24 @@ describe("canPublish", () => {
   it("needs a tower", () => expect(canPublish({ ...b, tower: null, floors: [{ number: 1, d: "M 0 0 Z" }] })).toBe(false));
   it("needs a drawn floor", () => expect(canPublish({ ...b, tower, floors: [{ number: 1, d: "" }, { number: 2, d: "" }] })).toBe(false));
   it("passes with a tower and a drawn floor", () => expect(canPublish({ ...b, tower, floors: [{ number: 1, d: "" }, { number: 2, d: "M 0 0 Z" }] })).toBe(true));
+});
+
+describe("parseUnitTypeDetails", () => {
+  const ok = { name_en: "Type A1", name_ar: "النمط A1", description_en: "Line one.\nLine two.", description_ar: "سطر.\nسطر آخر.", bedrooms: "2", baths: "2", areaSqm: "118" };
+  it("parses valid input and keeps a newline", () =>
+    expect(parseUnitTypeDetails(form(ok))).toEqual({ name: { en: "Type A1", ar: "النمط A1" }, description: { en: "Line one.\nLine two.", ar: "سطر.\nسطر آخر." }, bedrooms: 2, baths: 2, areaSqm: 118 }));
+  it.each([
+    ["an area of 5", { ...ok, areaSqm: "5" }],
+    ["an area of 2001", { ...ok, areaSqm: "2001" }],
+    ["a missing Arabic description", { ...ok, description_ar: "" }],
+    ["a description over 600", { ...ok, description_en: "x".repeat(601) }],
+    ["11 bedrooms", { ...ok, bedrooms: "11" }],
+    ["a fractional area", { ...ok, areaSqm: "90.5" }],
+  ])("refuses %s", (_, o) => expect(parseUnitTypeDetails(form(o))).toBeNull());
+});
+
+describe("roomSlug", () => {
+  it("slugifies the English name", () => expect(roomSlug({ en: "Master Bedroom", ar: "غرفة" }, [])).toBe("master-bedroom"));
+  it("is null when taken", () => expect(roomSlug({ en: "Living", ar: "ص" }, ["living"])).toBeNull());
+  it("is null for an Arabic-only English field", () => expect(roomSlug({ en: "الشرفة", ar: "الشرفة" }, [])).toBeNull());
 });
