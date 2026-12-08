@@ -49,10 +49,10 @@ export function unitForResidenceIn(c: Catalog, building: string, type: string, c
   return u && u.building === building && u.type === type ? u : undefined;
 }
 
-export function listUnitsIn(c: Catalog, filter: UnitFilter): UnitRow[] {
+export function listUnitsIn(c: Catalog, filter: UnitFilter, includeUnpublished = false): UnitRow[] {
   const rows: UnitRow[] = [];
   for (const u of c.units) {
-    const b = published(c, u.building);
+    const b = includeUnpublished ? buildingIn(c, u.building) : published(c, u.building);
     const t = typeOf(c, u);
     if (!b || !t) continue;
     if (filter.building !== undefined && u.building !== filter.building) continue;

@@ -25,6 +25,19 @@ describe("catalog accessors", () => {
     expect(rows.map((r) => r.floor)).toEqual([4, 3, 2]);
   });
   it("never lists unpublished buildings", () => expect(listUnitsIn(mock, {}).some((r) => r.building === "c")).toBe(false));
+  it("lists units of an unpublished building only when asked", () => {
+    const c: Catalog = {
+      ...mock,
+      unitTypes: [{ ...unitTypes[0], building: "c", slug: "x" }],
+      units: [{ code: "C1A", building: "c", floor: 1, type: "x", status: "available" }],
+    };
+    expect(listUnitsIn(c, {})).toEqual([]);
+    expect(listUnitsIn(c, {}, true).map((r) => r.code)).toEqual(["C1A"]);
+  });
+  it("floor summaries skip a unit whose type is missing", () => {
+    const c: Catalog = { ...mock, units: [{ code: "A1Z", building: "a", floor: 1, type: "gone", status: "available" }] };
+    expect(floorSummariesIn(c, "a").every((f) => f.units.length === 0)).toBe(true);
+  });
   it("resolves a unit's type within its own building when slugs repeat", () => {
     const t = (building: string, bedrooms: number) => ({ ...unitTypes[0], building, slug: "x", bedrooms });
     const c: Catalog = {

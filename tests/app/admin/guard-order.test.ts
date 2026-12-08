@@ -1,0 +1,44 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { buildings, project, unitTypes, units } from "@/data/mock";
+
+const t = vi.hoisted(() => ({ log: [] as string[], deny: false }));
+
+vi.mock("@/app/admin/guard", () => {
+  const check = async () => {
+    t.log.push("guard");
+    if (t.deny) throw new Error("NEXT_NOT_FOUND");
+    return { email: "o@x.co", role: "owner" };
+  };
+  return { adminStaff: check, requireRole: check };
+});
+vi.mock("@/data", () => ({
+  getCatalog: async () => (t.log.push("read"), { project, buildings, unitTypes, units }),
+  getProject: async () => (t.log.push("read"), project),
+}));
+// next/font needs the Next compiler.
+vi.mock("@/app/fonts", () => ({ fontVariables: "" }));
+
+import AdminLayout from "@/app/admin/layout";
+import AdminPage from "@/app/admin/page";
+
+// Every later task adds its pages here.
+const rows: [string, () => unknown][] = [
+  ["admin layout", () => AdminLayout({ children: null } as never)],
+  ["units page", () => AdminPage({ searchParams: Promise.resolve({}) } as never)],
+];
+
+beforeEach(() => {
+  t.log = [];
+  t.deny = false;
+});
+
+it.each(rows)("%s checks staff before any read", async (_, call) => {
+  await call();
+  expect(t.log[0]).toBe("guard");
+});
+
+it.each(rows)("%s reads nothing for a denied request", async (_, call) => {
+  t.deny = true;
+  await expect(call()).rejects.toThrow("NEXT_NOT_FOUND");
+  expect(t.log).not.toContain("read");
+});

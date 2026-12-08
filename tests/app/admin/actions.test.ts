@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({ deny: false, calls: [] as unknown[] }));
 const db = vi.hoisted(() => ({ updates: [] as unknown[][], fail: false, matched: 1 }));
 const tags = vi.hoisted(() => [] as string[]);
+const cat = vi.hoisted(() => ({ fail: false }));
 
 vi.mock("@/server/auth", () => {
   class AccessDenied extends Error {}
@@ -21,7 +22,12 @@ vi.mock("@/server/db", () => ({
     return fn({ collection: () => ({ updateOne: async (...args: unknown[]) => (db.updates.push(args), { matchedCount: db.matched }) }) });
   },
 }));
-vi.mock("@/data", () => ({ listUnits: async () => [{ code: "A7A" }, { code: "B3B" }] }));
+vi.mock("@/data", () => ({
+  getCatalog: async () => {
+    if (cat.fail) throw new Error("atlas down");
+    return { units: [{ code: "A7A" }, { code: "B3B" }] };
+  },
+}));
 vi.mock("next/cache", () => ({ updateTag: (t: string) => tags.push(t) }));
 
 import { setUnitStatus } from "@/app/admin/actions";
@@ -39,6 +45,7 @@ beforeEach(() => {
   db.fail = false;
   db.matched = 1;
   tags.length = 0;
+  cat.fail = false;
 });
 
 it("returns { ok: false } on AccessDenied, with no database call and no updateTag", async () => {
@@ -55,7 +62,7 @@ it("allows every staff role", async () => {
 
 it("writes a valid update once, then updates the catalog tag once", async () => {
   await expect(setUnitStatus(null, fd({ code: "A7A", status: "reserved" }))).resolves.toEqual({ ok: true, code: "A7A", status: "reserved" });
-  expect(db.updates).toEqual([[{ code: "A7A" }, { $set: { status: "reserved", updatedAt: expect.any(Date) } }]]);
+  expect(db.updates).toEqual([[{ code: "A7A" }, { $set: { status: "reserved", updatedAt: expect.any(Date), updatedBy: "sales@x.co" } }]]);
   expect(tags).toEqual(["catalog"]);
 });
 
@@ -94,5 +101,14 @@ it("stays silent on AccessDenied", async () => {
   auth.deny = true;
   await setUnitStatus(null, fd({ code: "A7A", status: "reserved" }));
   expect(spy).not.toHaveBeenCalled();
+  spy.mockRestore();
+});
+
+it("logs a catalog read failure by name only", async () => {
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  cat.fail = true;
+  await expect(setUnitStatus(null, fd({ code: "A7A", status: "reserved" }))).resolves.toEqual({ ok: false });
+  expect(spy.mock.calls).toEqual([["admin: catalog read failed", "Error"]]);
+  expect(db.updates).toEqual([]);
   spy.mockRestore();
 });
