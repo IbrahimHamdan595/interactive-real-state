@@ -8,7 +8,6 @@ import { Ltr } from "@/components/ui/Ltr";
 export function FloorList({ slug, floors }: { slug: string; floors: { number: number; drawn: boolean }[] }) {
   const [added, add, adding] = useActionState(addFloor.bind(null, slug), null);
   const [removed, remove, removing] = useActionState(removeFloor.bind(null, slug), null);
-  const state = removed ?? added;
   return (
     <section aria-labelledby="floors-h" className="flex flex-col gap-3">
       <h2 id="floors-h" className="text-body font-medium">
@@ -32,6 +31,9 @@ export function FloorList({ slug, floors }: { slug: string; floors: { number: nu
           </li>
         ))}
       </ul>
+      <p role="status" className="min-h-5 text-small text-text">
+        {removed?.message}
+      </p>
       <form action={add} className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-small text-muted">
           Floor number
@@ -42,7 +44,7 @@ export function FloorList({ slug, floors }: { slug: string; floors: { number: nu
         </button>
       </form>
       <p role="status" className="min-h-5 text-small text-text">
-        {state?.message}
+        {added?.message}
       </p>
     </section>
   );
