@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseDots, parseOutlines, toImagePoint } from "@/lib/hotspots";
+import { editorKey, parseDots, parseOutlines, toImagePoint } from "@/lib/hotspots";
 
 const size = { width: 3840, height: 2160 };
 const tri = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
@@ -38,4 +38,14 @@ it("parses dots only when every id is there", () => {
   const ids = new Set(["living", "bed"]);
   expect(parseDots([{ id: "living", points: [{ x: 1, y: 1 }] }], ids, size)).toBeNull();
   expect(parseDots([], ids, size)).toBeNull();
+});
+
+it("keys the editor on the render and the set of shape ids only", () => {
+  const shapes = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+  const key = editorKey({ src: "/x.png" }, shapes);
+  expect(editorKey({ src: "/x.png" }, [...shapes].reverse())).toBe(key);
+  expect(editorKey({ src: "/x.png" }, [{ id: "a", label: "Renamed" }, shapes[1]])).toBe(key);
+  expect(editorKey({ src: "/x.png" }, [...shapes, { id: "c", label: "C" }])).not.toBe(key);
+  expect(editorKey({ src: "/x.png" }, shapes.slice(1))).not.toBe(key);
+  expect(editorKey({ src: "/y.png" }, shapes)).not.toBe(key);
 });

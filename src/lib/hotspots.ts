@@ -46,3 +46,6 @@ export function parseDots(input: unknown, ids: Set<string>, size: Size): { id: s
   }
   return out;
 }
+
+// The editor remounts when this changes: a new render, or a shape added or removed (order and labels don't count).
+export const editorKey = (render: { src: string }, shapes: { id: string }[]) => `${render.src}|${shapes.map((s) => s.id).sort().join(",")}`;

@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent 
 import { buttonClass } from "@/components/ui/button";
 import type { Render } from "@/data/types";
 import type { Point } from "@/lib/geometry";
-import { toImagePoint, type Shape } from "@/lib/hotspots";
+import { editorKey, toImagePoint, type Shape } from "@/lib/hotspots";
 
 type Props = {
   render: Render;
@@ -20,15 +20,18 @@ const DRAG_PX = 4; // a click wobbles; a drag goes further
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 const svgPoints = (points: Point[]) => points.map((p) => `${p.x},${p.y}`).join(" ");
 
-// A replaced render arrives with its shapes rescaled: start again from them.
+// A replaced render arrives with its shapes rescaled, and an added or removed shape changes the set to save: start again from them.
 export function HotspotEditor(props: Props) {
-  return <Editor key={props.render.src} {...props} />;
+  return <Editor key={editorKey(props.render, props.shapes)} {...props} />;
 }
 
 function Editor({ render, mode, shapes, save }: Props) {
   const dots = mode === "dots";
   const id = useId();
-  const [items, setItems] = useState<Item[]>(() => shapes.map((s) => ({ ...s, closed: s.points.length >= 3 })));
+  const [stored, setItems] = useState<Item[]>(() => shapes.map((s) => ({ ...s, closed: s.points.length >= 3 })));
+  // A rename arrives without a remount, so labels follow the props and unsaved edits stay.
+  const labels = new Map(shapes.map((s) => [s.id, s.label]));
+  const items = stored.map((s) => ({ ...s, label: labels.get(s.id) ?? s.label }));
   const [selected, setSelected] = useState(shapes[0]?.id);
   const [active, setActive] = useState<number | null>(null); // the point "Delete point" removes
   const [edits, setEdits] = useState({ made: 0, saved: 0 });
