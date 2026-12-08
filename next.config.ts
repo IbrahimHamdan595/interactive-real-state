@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  images: { formats: ["image/avif", "image/webp"], deviceSizes: [960, 1920, 3840] },
+  images: { loader: "custom", loaderFile: "./src/lib/image-loader.ts", formats: ["image/avif", "image/webp"], deviceSizes: [960, 1920, 3840] },
   turbopack: {
     rules: {
       "*.css": {

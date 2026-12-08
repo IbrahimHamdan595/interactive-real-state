@@ -7,14 +7,17 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "compound-site" }],
-  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "compound-site-cache" }],
+  "r2_buckets": [
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "compound-site-cache" },
+    { "binding": "MEDIA", "bucket_name": "compound-site-media", "remote": true }
+  ],
   "durable_objects": { "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
   "d1_databases": [
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "compound-site-tags", "database_id": "6dca7eb7-98d2-4066-89ce-54f4d18f4036" }
   ],
   "observability": { "enabled": true },
-  "images": { "binding": "IMAGES" },
+  "images": { "binding": "IMAGES", "remote": true },
   "placement": { "region": "aws:eu-central-1" },
-  "vars": { "MONGODB_DB": "compound-dev", "ACCESS_TEAM_DOMAIN": "https://solitary-violet-1119.cloudflareaccess.com", "ACCESS_AUD": "e57e0b5a24829fff051a9caf8ad8ac7155f9808bd171f54b84517f183c17fd16" }
+  "vars": { "MONGODB_DB": "compound-dev", "ACCESS_TEAM_DOMAIN": "https://solitary-violet-1119.cloudflareaccess.com", "MEDIA_PREFIX": "dev/sample-compound", "MEDIA_BUCKET": "compound-site-media", "R2_ACCOUNT_ID": "deb472af32e0ff08a1a45c74a7594c60", "ACCESS_AUD": "e57e0b5a24829fff051a9caf8ad8ac7155f9808bd171f54b84517f183c17fd16" }
 }

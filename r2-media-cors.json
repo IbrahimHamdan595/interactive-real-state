@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://compound-site.morning-firefly-503d.workers.dev", "http://localhost:8787", "http://127.0.0.1:8787", "http://127.0.0.1:3000"],
+        "methods": ["PUT"],
+        "headers": ["content-type", "x-amz-checksum-sha256"]
+      },
+      "maxAgeSeconds": 3600
+    }
+  ]
+}
