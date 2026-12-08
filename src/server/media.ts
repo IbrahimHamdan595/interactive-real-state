@@ -34,6 +34,9 @@ const sameBytes = (a: ArrayBuffer, b: ArrayBuffer) => a.byteLength === b.byteLen
 export async function confirmUpload(key: string, uploadedBy: string, env: MediaEnv): Promise<{ ok: true; key: string; width: number; height: number } | { ok: false; error: UploadError }> {
   // The key is checked before any bucket call, so a caller can't probe or delete other objects.
   if (!isMediaKey(key, env.MEDIA_PREFIX)) return { ok: false, error: "missing" };
+  // Keys are content-addressed: an already-confirmed key is live, so it is never re-checked or deleted.
+  const known = await withDb((db) => db.collection("media").findOne({ key }, { projection: { _id: 0, width: 1, height: 1 } }));
+  if (known) return { ok: true, key, width: known.width as number, height: known.height as number };
   const head = await env.MEDIA.head(key);
   if (!head) return { ok: false, error: "missing" };
   const reject = async (error: UploadError) => {
@@ -47,10 +50,11 @@ export async function confirmUpload(key: string, uploadedBy: string, env: MediaE
   const stored = head.checksums.sha256;
   const hash = key.slice(env.MEDIA_PREFIX.length + 1, -(ext.length + 1));
   if (!stored || !sameBytes(stored, Uint8Array.from(atob(hexToBase64(hash)), (c) => c.charCodeAt(0)).buffer)) return reject("checksum");
+  // A failed read propagates and deletes nothing: only a bad image is rejected.
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return { ok: false, error: "missing" };
   let info: ImageInfoResponse;
   try {
-    const obj = await env.MEDIA.get(key);
-    if (!obj) return { ok: false, error: "missing" };
     info = await env.IMAGES.info(obj.body);
   } catch {
     return reject("not-an-image");

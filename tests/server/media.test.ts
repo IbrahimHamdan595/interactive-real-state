@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_UPLOAD_BYTES, hexToBase64 } from "../../src/lib/media";
 
-const dbm = vi.hoisted(() => ({ updateOne: vi.fn(async () => ({})) }));
+const dbm = vi.hoisted(() => ({ updateOne: vi.fn(async () => ({})), known: null as null | { width: number; height: number } }));
 vi.mock("../../src/server/db.ts", () => ({
-  withDb: async (fn: (db: unknown) => Promise<unknown>) => fn({ collection: () => ({ updateOne: dbm.updateOne }) }),
+  withDb: async (fn: (db: unknown) => Promise<unknown>) => fn({ collection: () => ({ updateOne: dbm.updateOne, findOne: async () => dbm.known }) }),
 }));
 import { confirmUpload, presignPut, startUploadFor, type MediaEnv } from "../../src/server/media";
 
@@ -59,7 +59,7 @@ describe("startUploadFor", () => {
 });
 
 describe("confirmUpload", () => {
-  beforeEach(() => dbm.updateOne.mockClear());
+  beforeEach(() => { dbm.updateOne.mockClear(); dbm.known = null; });
   it("accepts a matching image and upserts once", async () => {
     const { e, calls } = env();
     expect(await confirmUpload(key, "ed@x.co", e)).toEqual({ ok: true, key, width: 3840, height: 2160 });
@@ -88,6 +88,24 @@ describe("confirmUpload", () => {
     const { e, calls } = env({}, head as unknown, info as unknown);
     expect(await confirmUpload(k, "ed@x.co", e)).toEqual({ ok: false, error });
     expect(calls.delete).toHaveBeenCalledTimes(deleted ? 1 : 0);
+    expect(dbm.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("returns an already-confirmed key from the media document with no bucket call or write", async () => {
+    dbm.known = { width: 3840, height: 2160 };
+    const { e, calls } = env();
+    expect(await confirmUpload(key, "ed@x.co", e)).toEqual({ ok: true, key, width: 3840, height: 2160 });
+    expect(calls.head).not.toHaveBeenCalled();
+    expect(calls.get).not.toHaveBeenCalled();
+    expect(calls.delete).not.toHaveBeenCalled();
+    expect(dbm.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("propagates a failed MEDIA.get and deletes nothing", async () => {
+    const { e, calls } = env();
+    (e.MEDIA as unknown as { get: () => Promise<never> }).get = async () => { throw new Error("transient"); };
+    await expect(confirmUpload(key, "ed@x.co", e)).rejects.toThrow("transient");
+    expect(calls.delete).not.toHaveBeenCalled();
     expect(dbm.updateOne).not.toHaveBeenCalled();
   });
 
