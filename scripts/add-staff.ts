@@ -1,14 +1,15 @@
 // Run: MONGODB_DB=compound-dev node --env-file=.dev.vars scripts/add-staff.ts <email> <owner|sales|editor>
 // Upserts one staff user by lower-cased email. Prints only "added <role>": the email stays out of logs and git.
 import { connectClient } from "../src/server/db.ts";
-import type { Role } from "../src/server/auth.ts";
-import { parseStaffInput, ROLES } from "../src/lib/staff.ts";
+import { parseStaffInput } from "../src/lib/staff.ts";
 
 const [rawEmail, rawRole] = process.argv.slice(2);
 // Arguments are checked before the environment, so a bad call never connects.
 if (!rawEmail?.trim() || !rawRole) { console.error("usage: add-staff.ts <email> <owner|sales|editor>"); process.exit(1); }
 const input = parseStaffInput(rawEmail, rawRole);
-if (!input) { console.error(ROLES.includes(rawRole as Role) ? "invalid email" : "role must be owner, sales or editor"); process.exit(1); }
+// Email first, then role, as before: the email is checked on its own so a bad email wins over a bad role.
+if (!parseStaffInput(rawEmail, "sales")) { console.error("invalid email"); process.exit(1); }
+if (!input) { console.error("role must be owner, sales or editor"); process.exit(1); }
 const { email, role } = input;
 
 const { MONGODB_URI, MONGODB_DB } = process.env;
