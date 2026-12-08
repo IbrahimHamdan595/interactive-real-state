@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { intField, l10nField, slugify } from "@/lib/content";
+import { buildings, project, unitTypes, units } from "@/data/mock";
+import { intField, l10nField, rescale, slotExists, slugify } from "@/lib/content";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -35,4 +36,26 @@ describe("slugify", () => {
     expect(slugify("a".repeat(50)).length).toBe(40);
   });
   it("does not end on a dash after cutting", () => expect(slugify("a".repeat(39) + " b")).toBe("a".repeat(39)));
+});
+
+describe("rescale", () => {
+  it("is null for a first image or the same size", () => {
+    expect(rescale(null, { width: 3840, height: 2160 })).toBeNull();
+    expect(rescale({ src: "x", width: 3840, height: 2160 }, { width: 3840, height: 2160 })).toBeNull();
+  });
+  it("gives the ratio per axis", () =>
+    expect(rescale({ src: "x", width: 1920, height: 1080 }, { width: 3840, height: 2160 })).toEqual({ sx: 2, sy: 2 }));
+});
+
+describe("slotExists", () => {
+  const c = { project, buildings, unitTypes, units };
+  it.each([
+    [{ kind: "aerial" }, true],
+    [{ kind: "tower", building: "a" }, true],
+    [{ kind: "tower", building: "zzz" }, false],
+    [{ kind: "cutaway", building: "a", type: "a1" }, true],
+    [{ kind: "cutaway", building: "a", type: "b1" }, false],
+    [{ kind: "room", building: "a", type: "a1", room: "living" }, true],
+    [{ kind: "room", building: "a", type: "a1", room: "terrace" }, false],
+  ] as const)("%j is %s", (slot, want) => expect(slotExists(c, slot)).toBe(want));
 });

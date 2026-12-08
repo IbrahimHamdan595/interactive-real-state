@@ -1,4 +1,4 @@
-import type { L10n } from "@/data/types";
+import type { Catalog, L10n, Render } from "@/data/types";
 
 export const TEXT_MAX = { name: 80, description: 600 };
 
@@ -17,3 +17,32 @@ export function intField(form: FormData, name: string, min: number, max: number)
 
 export const slugify = (text: string) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "");
+
+export type Slot =
+  | { kind: "aerial" }
+  | { kind: "tower"; building: string }
+  | { kind: "cutaway"; building: string; type: string }
+  | { kind: "room"; building: string; type: string; room: string };
+
+// Strict equality against catalog values, so a slot with non-string fields never matches.
+export function slotExists(c: Catalog, slot: Slot): boolean {
+  const type = () => c.unitTypes.find((t) => t.building === (slot as { building: string }).building && t.slug === (slot as { type: string }).type);
+  switch (slot.kind) {
+    case "aerial":
+      return true;
+    case "tower":
+      return c.buildings.some((b) => b.slug === slot.building);
+    case "cutaway":
+      return !!type();
+    case "room":
+      return !!type()?.rooms.some((r) => r.slug === slot.room);
+    default:
+      return false;
+  }
+}
+
+// The per-axis ratio that carries pixel coordinates from the old image to the new one; null when nothing needs to move.
+export function rescale(old: Render | null, next: { width: number; height: number }): { sx: number; sy: number } | null {
+  if (!old || (old.width === next.width && old.height === next.height)) return null;
+  return { sx: next.width / old.width, sy: next.height / old.height };
+}

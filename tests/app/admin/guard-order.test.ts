@@ -20,11 +20,13 @@ vi.mock("@/app/fonts", () => ({ fontVariables: "" }));
 
 import AdminLayout from "@/app/admin/layout";
 import AdminPage from "@/app/admin/page";
+import CompoundPage from "@/app/admin/compound/page";
 
 // Every later task adds its pages here.
 const rows: [string, () => unknown][] = [
   ["admin layout", () => AdminLayout({ children: null } as never)],
   ["units page", () => AdminPage({ searchParams: Promise.resolve({}) } as never)],
+  ["compound page", () => CompoundPage()],
 ];
 
 beforeEach(() => {
