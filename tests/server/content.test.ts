@@ -12,7 +12,7 @@ vi.mock("@/server/db", () => ({
     }),
 }));
 
-import { assignImage } from "@/server/content";
+import { assignImage, updateBuildingOutlines } from "@/server/content";
 
 const key = `dev/sample-compound/${"a".repeat(64)}.png`;
 const src = `/media/${key}`;
@@ -69,4 +69,14 @@ it("is { ok: false } when the slot's document is missing or matches nothing", as
   db.docs.buildings = { tower: null, floors: [] };
   db.matched = 0;
   await expect(assignImage({ kind: "tower", building: "a" }, key, by)).resolves.toEqual({ ok: false });
+});
+
+it("writes the building outlines without the empty ones", async () => {
+  await expect(updateBuildingOutlines([{ id: "a", d: "M 0 0 L 10 0 L 10 10 Z" }, { id: "b", d: "" }], by)).resolves.toEqual({ ok: true });
+  expect(db.updates).toEqual([[{}, { $set: { buildingPaths: [{ building: "a", d: "M 0 0 L 10 0 L 10 10 Z" }], ...stamp } }]]);
+});
+
+it("is { ok: false } when no project matches the outline write", async () => {
+  db.matched = 0;
+  await expect(updateBuildingOutlines([], by)).resolves.toEqual({ ok: false });
 });

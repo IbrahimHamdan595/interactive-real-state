@@ -52,3 +52,12 @@ export async function assignImage(slot: Slot, key: string, by: string): Promise<
     return { ok: true, resized: !!ratio, aspectChanged: !!ratio && Math.abs(ratio.sx - ratio.sy) > 0.01 };
   });
 }
+
+// The aerial's outlines, in the order given; an empty outline takes the building off the aerial.
+export async function updateBuildingOutlines(outlines: { id: string; d: string }[], by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const buildingPaths = outlines.filter((o) => o.d).map((o) => ({ building: o.id, d: o.d }));
+    const res = await db.collection("projects").updateOne({}, { $set: { buildingPaths, updatedAt: new Date(), updatedBy: by } });
+    return { ok: res.matchedCount > 0 };
+  });
+}
