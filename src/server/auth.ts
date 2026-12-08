@@ -11,6 +11,11 @@ export class AccessDenied extends Error {
   name = "AccessDenied";
 }
 
+// The users lookup itself failed (Atlas unreachable): not an identity failure, so it must not look like a 404.
+export class AdminUnavailable extends Error {
+  name = "AdminUnavailable";
+}
+
 export async function verifyAccessJwt(
   token: string | null,
   cfg: { teamDomain: string; aud: string },
@@ -33,24 +38,32 @@ export function devBypassEmail(host: string, devEmail: string | undefined): stri
   return devEmail && (hostname === "localhost" || hostname === "127.0.0.1") ? devEmail : null;
 }
 
-// Every failure becomes AccessDenied. Only the error name is logged for unexpected failures: never the token, email or message.
+// Identity failures (config, token, unknown email, role) are AccessDenied. A failing users lookup is AdminUnavailable.
+// Only the error name is logged for it: never the token, email or message.
 export async function requireStaff(allowed: Role[]): Promise<Staff> {
+  let email: string;
   try {
     // First, so a page guarded only by requireStaff is always dynamic, never prerendered as a static 404.
     const h = await headers();
     const env = getCloudflareContext().env as Partial<Record<"ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_DEV_EMAIL", string>>;
     const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = env;
     if (!teamDomain || !aud) throw new AccessDenied();
-    const email = (
+    email = (
       devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL) ??
       (await verifyAccessJwt(h.get("cf-access-jwt-assertion"), { teamDomain, aud })).email
     ).toLowerCase();
-    const user = await withDb((db) => db.collection<Staff>("users").findOne({ email }));
-    if (!user || !allowed.includes(user.role)) throw new AccessDenied();
-    return { email: user.email, role: user.role };
   } catch (e) {
     unstable_rethrow(e);
-    if (!(e instanceof AccessDenied)) console.error("auth: staff check failed", e instanceof Error ? e.name : "unknown");
     throw new AccessDenied();
   }
+  let user: Staff | null;
+  try {
+    user = await withDb((db) => db.collection<Staff>("users").findOne({ email }));
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("auth: staff lookup failed", e instanceof Error ? e.name : "unknown");
+    throw new AdminUnavailable();
+  }
+  if (!user || !allowed.includes(user.role)) throw new AccessDenied();
+  return { email: user.email, role: user.role };
 }

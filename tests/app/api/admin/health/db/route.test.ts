@@ -1,15 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({ deny: false, calls: [] as unknown[] }));
+const auth = vi.hoisted(() => ({ deny: false, down: false, calls: [] as unknown[] }));
 const client = vi.hoisted(() => ({ pinged: 0, closed: 0 }));
 
 vi.mock("@/server/auth", () => {
   class AccessDenied extends Error {}
+  class AdminUnavailable extends Error {}
   return {
     AccessDenied,
+    AdminUnavailable,
     requireStaff: async (allowed: string[]) => {
       auth.calls.push(allowed);
       if (auth.deny) throw new AccessDenied();
+      if (auth.down) throw new AdminUnavailable();
       return { email: "owner@x.co", role: "owner" };
     },
   };
@@ -35,6 +38,7 @@ import { GET } from "@/app/api/admin/health/db/route";
 
 beforeEach(() => {
   auth.deny = false;
+  auth.down = false;
   auth.calls = [];
   client.pinged = 0;
   client.closed = 0;
@@ -44,6 +48,14 @@ it("returns 403 with exactly { ok: false } when access is denied, without touchi
   auth.deny = true;
   const res = await GET();
   expect(res.status).toBe(403);
+  expect(await res.json()).toEqual({ ok: false });
+  expect(client.pinged).toBe(0);
+});
+
+it("returns 503 with exactly { ok: false } when the users lookup is unavailable", async () => {
+  auth.down = true;
+  const res = await GET();
+  expect(res.status).toBe(503);
   expect(await res.json()).toEqual({ ok: false });
   expect(client.pinged).toBe(0);
 });

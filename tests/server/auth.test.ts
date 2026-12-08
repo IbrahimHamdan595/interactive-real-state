@@ -9,6 +9,7 @@ const req = vi.hoisted(() => ({ headers: {} as Record<string, string>, reads: 0 
 const db = vi.hoisted(() => ({
   users: [] as { email: string; role: string }[],
   queries: [] as unknown[],
+  calls: 0,
   fail: false,
 }));
 const jwks = vi.hoisted(() => ({ current: undefined as unknown, urls: [] as string[] }));
@@ -17,7 +18,8 @@ vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env })
 vi.mock("next/headers", () => ({ headers: async () => (req.reads++, new Headers(req.headers)) }));
 vi.mock("@/server/db", () => ({
   withDb: async (fn: (d: unknown) => Promise<unknown>) => {
-    if (db.fail) throw new Error("db down");
+    db.calls++;
+    if (db.fail) throw new Error("getaddrinfo ENOTFOUND cluster0.ab12c.mongodb.net");
     return fn({
       collection: () => ({
         findOne: async (q: { email: string }) => {
@@ -37,7 +39,7 @@ vi.mock("jose", async (importOriginal) => ({
   },
 }));
 
-import { AccessDenied, devBypassEmail, requireStaff, verifyAccessJwt } from "@/server/auth";
+import { AccessDenied, AdminUnavailable, devBypassEmail, requireStaff, verifyAccessJwt } from "@/server/auth";
 
 let key: CryptoKey;
 let otherKey: CryptoKey;
@@ -72,6 +74,7 @@ beforeEach(() => {
   req.reads = 0;
   db.users = [{ email: "owner@x.co", role: "owner" }, { email: "sales@x.co", role: "sales" }];
   db.queries = [];
+  db.calls = 0;
   db.fail = false;
   jwks.urls = [];
 });
@@ -99,6 +102,18 @@ it("rejects an expired token", async () => {
 
 it("rejects a token signed by another key", async () => {
   await expect(verifyAccessJwt(await sign(undefined, { k: otherKey }), cfg, keys)).rejects.toThrow();
+});
+
+it("rejects an HS256 token even when the key resolver would accept it", async () => {
+  const secret = new Uint8Array(32).fill(7);
+  const token = await new SignJWT({ email: "a@b.co" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(ISS)
+    .setAudience(AUD)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(secret);
+  await expect(verifyAccessJwt(token, cfg, async () => secret)).rejects.toThrow();
 });
 
 it("rejects a null token", async () => {
@@ -189,10 +204,11 @@ it("denies an invalid token as AccessDenied", async () => {
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
 });
 
-it("denies when the database fails", async () => {
-  await withToken({ email: "owner@x.co" });
+it("a bad token never reaches the database", async () => {
+  req.headers["cf-access-jwt-assertion"] = "not.a.jwt";
   db.fail = true;
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+  expect(db.calls).toBe(0);
 });
 
 it.each(["ACCESS_TEAM_DOMAIN", "ACCESS_AUD"])("fails closed when %s is empty", async (name) => {
@@ -226,12 +242,13 @@ it("never logs the token or the email", async () => {
   for (const s of spies) expect(s).not.toHaveBeenCalled();
 });
 
-it("logs a non-AccessDenied failure as a fixed message and the error name only", async () => {
+it("a users lookup failure after a valid token is AdminUnavailable, logged by name only", async () => {
   const spy = vi.spyOn(console, "error").mockImplementation(() => {});
   const warn = vi.spyOn(console, "warn");
   await withToken({ email: "owner@x.co" });
   db.fail = true;
-  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
-  expect(spy.mock.calls).toEqual([["auth: staff check failed", "Error"]]);
+  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AdminUnavailable);
+  expect(spy.mock.calls).toEqual([["auth: staff lookup failed", "Error"]]);
+  expect(JSON.stringify(spy.mock.calls)).not.toContain("mongodb.net");
   expect(warn).not.toHaveBeenCalled();
 });

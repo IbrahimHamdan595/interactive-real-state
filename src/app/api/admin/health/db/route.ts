@@ -1,4 +1,4 @@
-import { AccessDenied, requireStaff } from "@/server/auth";
+import { AccessDenied, AdminUnavailable, requireStaff } from "@/server/auth";
 import { connectClient, withDb } from "@/server/db";
 
 // Owner-only round trip to Atlas, split into connect, one ping and close (Task 6 reads these timings).
@@ -7,6 +7,7 @@ export async function GET() {
     await requireStaff(["owner"]);
   } catch (err) {
     if (err instanceof AccessDenied) return Response.json({ ok: false }, { status: 403 });
+    if (err instanceof AdminUnavailable) return Response.json({ ok: false }, { status: 503 });
     throw err;
   }
   let connectMs = 0;
