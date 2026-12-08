@@ -1,4 +1,4 @@
-import type { Catalog, L10n, Render } from "@/data/types";
+import type { Building, Catalog, L10n, Render } from "@/data/types";
 
 export const TEXT_MAX = { name: 80, description: 600 };
 
@@ -46,3 +46,12 @@ export function rescale(old: Render | null, next: { width: number; height: numbe
   if (!old || (old.width === next.width && old.height === next.height)) return null;
   return { sx: next.width / old.width, sy: next.height / old.height };
 }
+
+export function parseBuildingDetails(form: FormData): { name: L10n; sortOrder: number; published: boolean } | null {
+  const name = l10nField(form, "name", TEXT_MAX.name);
+  const sortOrder = intField(form, "sortOrder", 0, 999);
+  return name && sortOrder !== null ? { name, sortOrder, published: form.get("published") === "on" } : null;
+}
+
+// Visitors need a tower render to land on and one outlined floor to open.
+export const canPublish = (b: Building) => !!b.tower && b.floors.some((f) => f.d !== "");

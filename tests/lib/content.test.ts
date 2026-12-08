@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildings, project, unitTypes, units } from "@/data/mock";
-import { intField, l10nField, rescale, slotExists, slugify } from "@/lib/content";
+import { canPublish, intField, l10nField, parseBuildingDetails, rescale, slotExists, slugify } from "@/lib/content";
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -58,4 +58,23 @@ describe("slotExists", () => {
     [{ kind: "room", building: "a", type: "a1", room: "living" }, true],
     [{ kind: "room", building: "a", type: "a1", room: "terrace" }, false],
   ] as const)("%j is %s", (slot, want) => expect(slotExists(c, slot)).toBe(want));
+});
+
+describe("parseBuildingDetails", () => {
+  const ok = { name_en: "Tower A", name_ar: "البرج أ", sortOrder: "3", published: "on" };
+  it("parses valid input", () => expect(parseBuildingDetails(form(ok))).toEqual({ name: { en: "Tower A", ar: "البرج أ" }, sortOrder: 3, published: true }));
+  it("reads an unticked box as unpublished", () => expect(parseBuildingDetails(form({ ...ok, published: "" }))?.published).toBe(false));
+  it.each([
+    ["a missing Arabic name", { ...ok, name_ar: "" }],
+    ["sort order 1000", { ...ok, sortOrder: "1000" }],
+    ["a negative sort order", { ...ok, sortOrder: "-1" }],
+  ])("refuses %s", (_, o) => expect(parseBuildingDetails(form(o))).toBeNull());
+});
+
+describe("canPublish", () => {
+  const b = buildings[0];
+  const tower = { src: "/x", width: 10, height: 10 };
+  it("needs a tower", () => expect(canPublish({ ...b, tower: null, floors: [{ number: 1, d: "M 0 0 Z" }] })).toBe(false));
+  it("needs a drawn floor", () => expect(canPublish({ ...b, tower, floors: [{ number: 1, d: "" }, { number: 2, d: "" }] })).toBe(false));
+  it("passes with a tower and a drawn floor", () => expect(canPublish({ ...b, tower, floors: [{ number: 1, d: "" }, { number: 2, d: "M 0 0 Z" }] })).toBe(true));
 });

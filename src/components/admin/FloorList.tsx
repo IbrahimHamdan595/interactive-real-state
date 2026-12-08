@@ -1,0 +1,49 @@
+"use client";
+
+import { useActionState } from "react";
+import { addFloor, removeFloor } from "@/app/admin/content-actions";
+import { buttonClass } from "@/components/ui/button";
+import { Ltr } from "@/components/ui/Ltr";
+
+export function FloorList({ slug, floors }: { slug: string; floors: { number: number; drawn: boolean }[] }) {
+  const [added, add, adding] = useActionState(addFloor.bind(null, slug), null);
+  const [removed, remove, removing] = useActionState(removeFloor.bind(null, slug), null);
+  const state = removed ?? added;
+  return (
+    <section aria-labelledby="floors-h" className="flex flex-col gap-3">
+      <h2 id="floors-h" className="text-body font-medium">
+        Floors
+      </h2>
+      <ul className="flex flex-col">
+        {floors.map((f) => (
+          <li key={f.number} className="flex min-h-12 items-center justify-between gap-4 border-b border-line">
+            <span className="flex items-center gap-4">
+              <span className="w-20 text-body font-medium">
+                Floor <Ltr>{f.number}</Ltr>
+              </span>
+              <span className="text-small text-muted">{f.drawn ? "drawn" : "not drawn"}</span>
+            </span>
+            <form action={remove}>
+              <input type="hidden" name="number" value={f.number} />
+              <button type="submit" disabled={removing} aria-label={`Remove floor ${f.number}`} className={buttonClass("outline", "disabled:opacity-50")}>
+                Remove
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      <form action={add} className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-small text-muted">
+          Floor number
+          <input name="number" type="number" inputMode="numeric" min={-5} max={200} required className="min-h-11 w-32 rounded-xs border border-muted bg-ink px-3 text-body text-text" />
+        </label>
+        <button type="submit" disabled={adding} className={buttonClass("outline", "disabled:opacity-50")}>
+          Add floor
+        </button>
+      </form>
+      <p role="status" className="min-h-5 text-small text-text">
+        {state?.message}
+      </p>
+    </section>
+  );
+}

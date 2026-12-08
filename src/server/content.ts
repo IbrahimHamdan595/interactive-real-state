@@ -1,6 +1,7 @@
-import type { Floor, Render, Room } from "../data/types.ts";
+import type { Building, Floor, L10n, Render, Room } from "../data/types.ts";
 import { scalePath } from "../lib/geometry.ts";
-import { rescale, type Slot } from "../lib/content.ts";
+import { canPublish, rescale, type Slot } from "../lib/content.ts";
+import { PROJECTIONS } from "./catalog.ts";
 import { withDb } from "./db.ts";
 
 type Result = { ok: true; resized: boolean; aspectChanged: boolean } | { ok: false };
@@ -58,6 +59,46 @@ export async function updateBuildingOutlines(outlines: { id: string; d: string }
   return withDb(async (db) => {
     const buildingPaths = outlines.filter((o) => o.d).map((o) => ({ building: o.id, d: o.d }));
     const res = await db.collection("projects").updateOne({}, { $set: { buildingPaths, updatedAt: new Date(), updatedBy: by } });
+    return { ok: res.matchedCount > 0 };
+  });
+}
+
+const stampOf = (by: string) => ({ updatedAt: new Date(), updatedBy: by });
+
+export async function updateBuilding(slug: string, details: { name: L10n; sortOrder: number; published: boolean }, by: string): Promise<{ ok: true } | { ok: false; error?: "publish-incomplete" }> {
+  return withDb(async (db) => {
+    const b = (await db.collection("buildings").findOne({ slug }, { projection: PROJECTIONS.buildings })) as Building | null;
+    if (!b) return { ok: false };
+    if (details.published && !canPublish(b)) return { ok: false, error: "publish-incomplete" };
+    const res = await db.collection("buildings").updateOne({ slug }, { $set: { ...details, ...stampOf(by) } });
+    return res.matchedCount > 0 ? { ok: true } : { ok: false };
+  });
+}
+
+// The filter refuses a number the building already has.
+export async function insertFloor(slug: string, number: number, by: string): Promise<{ ok: true } | { ok: false; error: "floor-exists" }> {
+  return withDb(async (db) => {
+    const res = await db.collection("buildings").updateOne({ slug, "floors.number": { $ne: number } }, { $push: { floors: { number, d: "" } }, $set: stampOf(by) } as never);
+    return res.matchedCount > 0 ? { ok: true } : { ok: false, error: "floor-exists" };
+  });
+}
+
+export async function deleteFloor(slug: string, number: number, by: string): Promise<{ ok: true } | { ok: false; error?: "floor-has-units" }> {
+  return withDb(async (db) => {
+    if ((await db.collection("units").countDocuments({ building: slug, floor: number })) > 0) return { ok: false, error: "floor-has-units" };
+    const res = await db.collection("buildings").updateOne({ slug }, { $pull: { floors: { number } }, $set: stampOf(by) } as never);
+    return res.matchedCount > 0 ? { ok: true } : { ok: false };
+  });
+}
+
+// Replaces only each floor's outline; ids are floor numbers.
+export async function updateFloorOutlines(slug: string, outlines: { id: string; d: string }[], by: string): Promise<{ ok: boolean }> {
+  return withDb(async (db) => {
+    const doc = await db.collection("buildings").findOne({ slug }, { projection: { _id: 0, floors: 1 } });
+    if (!doc) return { ok: false };
+    const d = new Map(outlines.map((o) => [o.id, o.d]));
+    const floors = (doc.floors as Floor[]).map((f) => ({ ...f, d: d.get(String(f.number)) ?? f.d }));
+    const res = await db.collection("buildings").updateOne({ slug }, { $set: { floors, ...stampOf(by) } });
     return { ok: res.matchedCount > 0 };
   });
 }

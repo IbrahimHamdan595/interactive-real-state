@@ -1,18 +1,19 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Doc = Record<string, unknown>;
-const db = vi.hoisted(() => ({ media: null as null | Doc, docs: {} as Record<string, Doc | null>, updates: [] as unknown[][], matched: 1 }));
+const db = vi.hoisted(() => ({ media: null as null | Doc, docs: {} as Record<string, Doc | null>, updates: [] as unknown[][], matched: 1, units: 0 }));
 vi.mock("@/server/db", () => ({
   withDb: async (fn: (d: unknown) => Promise<unknown>) =>
     fn({
       collection: (name: string) => ({
         findOne: async () => (name === "media" ? db.media : db.docs[name] ?? null),
+        countDocuments: async () => db.units,
         updateOne: async (...args: unknown[]) => (db.updates.push(args), { matchedCount: db.matched }),
       }),
     }),
 }));
 
-import { assignImage, updateBuildingOutlines } from "@/server/content";
+import { assignImage, deleteFloor, insertFloor, updateBuilding, updateBuildingOutlines, updateFloorOutlines } from "@/server/content";
 
 const key = `dev/sample-compound/${"a".repeat(64)}.png`;
 const src = `/media/${key}`;
@@ -25,6 +26,7 @@ beforeEach(() => {
   db.docs = {};
   db.updates = [];
   db.matched = 1;
+  db.units = 0;
 });
 
 it("sets the tower and scales its floor outlines in one write", async () => {
@@ -79,4 +81,63 @@ it("writes the building outlines without the empty ones", async () => {
 it("is { ok: false } when no project matches the outline write", async () => {
   db.matched = 0;
   await expect(updateBuildingOutlines([], by)).resolves.toEqual({ ok: false });
+});
+
+describe("buildings and floors", () => {
+  const name = { en: "A", ar: "أ" };
+  const details = { name, sortOrder: 2, published: true };
+  const tower = { src: "x", width: 100, height: 100 };
+
+  it("refuses to publish an incomplete building and writes nothing", async () => {
+    db.docs.buildings = { tower: null, floors: [{ number: 1, d: "M 0 0 Z" }] };
+    await expect(updateBuilding("a", details, by)).resolves.toEqual({ ok: false, error: "publish-incomplete" });
+    expect(db.updates).toEqual([]);
+  });
+
+  it("saves exactly name, sort order, published and the stamp", async () => {
+    db.docs.buildings = { tower, floors: [{ number: 1, d: "M 0 0 Z" }] };
+    await expect(updateBuilding("a", details, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[{ slug: "a" }, { $set: { name, sortOrder: 2, published: true, ...stamp } }]]);
+  });
+
+  it("saves an unpublished building without the publish check", async () => {
+    db.docs.buildings = { tower: null, floors: [] };
+    await expect(updateBuilding("a", { ...details, published: false }, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toHaveLength(1);
+  });
+
+  it("is { ok: false } for an unknown building or no match", async () => {
+    await expect(updateBuilding("zzz", details, by)).resolves.toEqual({ ok: false });
+    db.docs.buildings = { tower, floors: [{ number: 1, d: "M 0 0 Z" }] };
+    db.matched = 0;
+    await expect(updateBuilding("a", details, by)).resolves.toEqual({ ok: false });
+  });
+
+  it("pushes an undrawn floor unless the number exists", async () => {
+    await expect(insertFloor("a", 9, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[{ slug: "a", "floors.number": { $ne: 9 } }, { $push: { floors: { number: 9, d: "" } }, $set: stamp }]]);
+    db.matched = 0;
+    await expect(insertFloor("a", 9, by)).resolves.toEqual({ ok: false, error: "floor-exists" });
+  });
+
+  it("keeps a floor that has units", async () => {
+    db.units = 3;
+    await expect(deleteFloor("a", 9, by)).resolves.toEqual({ ok: false, error: "floor-has-units" });
+    expect(db.updates).toEqual([]);
+  });
+
+  it("pulls a floor with no units", async () => {
+    await expect(deleteFloor("a", 9, by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[{ slug: "a" }, { $pull: { floors: { number: 9 } }, $set: stamp }]]);
+  });
+
+  it("changes only d, keeping every floor's number and order", async () => {
+    db.docs.buildings = { floors: [{ number: 2, d: "old" }, { number: 1, d: "" }, { number: 3, d: "keep" }] };
+    await expect(updateFloorOutlines("a", [{ id: "1", d: "M 1 1 Z" }, { id: "2", d: "" }, { id: "3", d: "keep" }], by)).resolves.toEqual({ ok: true });
+    expect(db.updates).toEqual([[{ slug: "a" }, { $set: { floors: [{ number: 2, d: "" }, { number: 1, d: "M 1 1 Z" }, { number: 3, d: "keep" }], ...stamp } }]]);
+  });
+
+  it("is { ok: false } when the building is missing", async () => {
+    await expect(updateFloorOutlines("zzz", [], by)).resolves.toEqual({ ok: false });
+  });
 });

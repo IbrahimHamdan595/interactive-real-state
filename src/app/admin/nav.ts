@@ -4,4 +4,5 @@ import type { Role } from "@/server/auth";
 export const ADMIN_NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: "/admin", label: "Units", roles: ["owner", "sales", "editor"] },
   { href: "/admin/compound", label: "Compound", roles: ["owner", "editor"] },
+  { href: "/admin/buildings", label: "Buildings", roles: ["owner", "editor"] },
 ];
