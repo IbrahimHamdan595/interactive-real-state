@@ -12,6 +12,13 @@ describe("parseLeadFilter", () => {
   });
 });
 
+describe("parseLeadFilter impossible dates", () => {
+  it("drops them without throwing", () => {
+    expect(parseLeadFilter({ from: "2026-13-01", to: "2026-01-32" })).toEqual({});
+    expect(parseLeadFilter({ from: "2026-00-10" })).toEqual({});
+  });
+});
+
 describe("csvCell", () => {
   it("neutralises formulas and doubles quotes", () => {
     expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);

@@ -15,7 +15,10 @@ export type Recipients = { emails: string[]; whatsappNumbers: string[] };
 
 export type LeadFilter = { from?: string; to?: string; building?: string; unit?: string; visitType?: "onsite" | "video" };
 
-const realDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
+const realDate = (v: string) => {
+  const ms = Date.parse(`${v}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(v);
+};
 
 export function parseLeadFilter(params: Record<string, string | string[] | undefined>): LeadFilter {
   const one = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : undefined);
