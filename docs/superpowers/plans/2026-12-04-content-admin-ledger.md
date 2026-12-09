@@ -1,7 +1,7 @@
 # Plan 4 ledger: carried items
 
-Plan 4 (content admin) is complete on `plan-4-content` (`211eb64..4176b1e`).
-- Every task review ended clean. The security review (Task 10, Step 1) found no Critical or High issue. Its Medium and Low findings, and two Info findings, were fixed with tests first.
+Plan 4 (content admin) is complete on `plan-4-content` (`211eb64..11e37a0`). A final-review fix wave (floor remove confirm, negative floor filter, drawn-floor tooltip count, unpublished buildings off the wire, hotspot drag state, media-actions role test) is included.
+- Every task review ended clean. The security review (Task 10, Step 1) found no Critical or High issue. Its Medium and Low findings, and one Info finding (I2) and one worth-checking item (W6), were fixed with tests first.
 - The live checks found one bug: the admin image slot thumbnail called `/media` without `?w=`, so it broke after every upload. It was fixed through the media loader with a test first (`6144bdc`).
 - Deployed on 2026-12-09 (version `b2d6dffa`, placement `remote-FRA`).
 - Exit test result: passed on the deployed Worker on 2026-12-09. Each change was visible on the first load after the save:
@@ -30,12 +30,12 @@ The items below were carried forward from the task reviews, the security review 
 
 ## Plan 6 (content and launch)
 - **Edge cache for `/media`** (Workers Caching or the Cache API) once the custom domain is live. The Cache API has no effect on workers.dev, so today every anonymous hit is a transform and an R2 read.
-  - Check the Images billing model first. We assume per unique transform per month; if it is per call, bring the cache forward or add a rate limit.
+  - Images billing is per unique transformation per calendar month (format and quality don't count), so the width allowlist bounds it to 3 per key per month. Repeat hits cost a Worker request and an R2 Class B read.
 - **Cache key on `(key, width, chosen format)`**, not the request URL. `?w=` accepts many spellings of one width (`0x3c0`, `960.0`), and extra parameters are ignored. Optionally accept only `960`, `1920` or `3840`.
 - **Media quality setting.** Tune it against real renders (it is 75 today).
 - **Open Graph image at 1,200 px wide** (spec §8).
 - **Import script** for buildings, unit types and units from the signed unit list. Staff cannot create these.
-- **Unpublished buildings reach visitors.** `src/app/[locale]/page.tsx` passes whole `Building` objects, including tower renders and outlines, to the client `CompoundView`. Pass only `{ slug, name, published }` for unpublished ones, before the first real tower render is uploaded.
+- **R2 CORS:** add the custom-domain origin to the bucket's CORS rule before uploads move there.
 - **Split dev and live data.** The deployed Worker uses `MONGODB_DB=compound-dev`, and `MEDIA`, `IMAGES` and `MEDIA_PREFIX` are shared, so a local session on the dev bypass writes what the live site serves.
 - **Unconfirmed uploads.** `/media` serves an object that was uploaded but never confirmed, and nothing deletes it. The presigned `PUT` doesn't pin the size either. Fix with a check on the `media` row after the edge cache, or an `incoming/` prefix plus a cleanup job.
 
@@ -48,7 +48,7 @@ The items below were carried forward from the task reviews, the security review 
   - `mediaFormat` treats `image/avif;q=0` as accepting AVIF.
   - `serveMedia` can send an empty `content-type`.
 - **Upload client.**
-  - `ImageSlot` doesn't catch a rejected assign, and it re-enables the input while one runs.
+  - `ImageSlot` has no catch on a rejected assign and no "Saving…" state.
   - `useUpload` has no `onabort` or `ontimeout`, so its promise can hang.
   - `AddRoomForm` uploads before the server can refuse `room-exists`, which leaves an orphan `media` row.
 - **Hotspot editor.**
@@ -57,7 +57,7 @@ The items below were carried forward from the task reviews, the security review 
   - A stale "failed" alert stays after further edits.
   - `toImagePoint` gives NaN for a zero-size box.
 - **Admin forms.**
-  - The add-floor input and the add-staff email clear even when the add fails.
+  - React resets a form after every form action, so any failed save (e.g. publish-incomplete, a transient "Not saved") reverts what the editor typed in BuildingForm, UnitTypeForm, RoomList, FloorList and AddStaffForm. Fix by returning the submitted values in FormState and seeding the inputs from them.
   - "Saved" stays after another role is chosen, and stays while the next save of the same section runs, so a slow save looks finished. The "Balcony added" note stays after that room is removed (seen live).
   - The removed-row checklist on the Users screen vanishes on the next revalidate.
   - Status lines mounted with text already in them may not be announced, and focus drops to the body after confirming a removal.
@@ -71,21 +71,24 @@ The items below were carried forward from the task reviews, the security review 
   - Identity errors other than `AccessDenied` (a failed JWKS fetch, for example) are not logged.
   - `devBypassEmail` should take `viaEdge` as a required argument.
   - The `add-staff` test relies on connection-refused timing, and its `\w+$` matches any error name.
-- **Types.** `cloudflare-env.d.ts` lacks the R2 secret names, so `src/server/media.ts` casts to `MediaEnv`. Re-run `cf-typegen` after the keys are set.
 - **Tests to add:**
-  - media-actions roles (sales gets `{ ok: false }` with no server call);
   - `MEDIA.get` returning null after `head` (missing, no delete);
   - `useUpload` (checksum encoding, failure paths);
   - `canPublish` with `floors: []`;
   - `insertRoom` when the slug is already in `doc.rooms`;
-  - hotspot editor drag against click, and reopening below 3 points;
+  - hotspot editor reopening below 3 points;
   - `scalePath("")`, commas and repeated `Z`.
+
+## Watch
+- **Stale admin page after a save (local preview, once).** One save's `router.refresh()` hadn't updated the admin page in about 12 s (a reload was right). Never seen deployed.
+  - Recipe: leave an admin page open for more than 60 s, save, fetch the site at once, repeat about 10 times.
+  - Suspected path: an action's validation read triggers `unstable_cache` background revalidation in the same `Promise.all` as the tag write. If confirmed, validate actions with an uncached `loadCatalog()` read.
 
 ## Accepted as-is
 - **Old R2 objects are never deleted** when an image is replaced (decision of 2026-12-04).
 - **Outline and dot saves must be complete** (ruling R10). A stale tab is refused instead of wiping data.
 - **`confirmUpload` can delete a key** that a concurrent request confirms in the narrow gap between its re-read and the delete. The key is content-addressed, so the next upload recreates it.
-- **`addRoom` with an invalid name** returns the unit-type copy (plan-mandated wording).
+- **`addRoom` with an invalid name** returns the unit-type copy. The plan is silent on it; room-name errors reuse that copy (it mentions bedrooms, baths and area) and are barely reachable because of `required` and `maxLength`.
 - **The dev bypass refuses edge requests** (any request with `cf-ray`). It works only on local `wrangler` and `next dev`.
 - **After a layout failure**, `/admin` shows the global error page rendered on the client (Next behaviour).
 

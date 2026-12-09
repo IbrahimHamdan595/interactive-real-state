@@ -240,7 +240,7 @@ The user's frontend brief, [`docs/frontend-brief.md`](../../frontend-brief.md), 
 
 ### 6.3 Freshness (A-01)
 
-Every admin save calls `revalidateTag` for the pages that show the changed data. The site shows the change on the next request, well inside the spec's 1 minute. This needs OpenNext's tag cache configured (§10).
+Every admin save calls `updateTag` for the pages that show the changed data. The site shows the change on the next request, well inside the spec's 1 minute. This needs OpenNext's tag cache configured (§10).
 
 ## 7. Leads
 
@@ -345,7 +345,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
               Next.js app on Workers (@opennextjs/cloudflare)
               ├─ pages: server-rendered, cached (R2 incremental cache + tag cache)
               ├─ route handlers: /api/leads, /api/admin/*
-              ├─ server actions: admin edits → revalidateTag
+              ├─ server actions: admin edits → updateTag
               └─ scheduled(): lead-alert retries every minute
                         │
         ┌───────────────┼──────────────────┬──────────────────┐
@@ -363,7 +363,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
   - Next.js App Router with TypeScript, on Cloudflare Workers through `@opennextjs/cloudflare`, on the Workers Paid plan.
   - OpenNext supports App Router, Route Handlers, ISR, `after()`, middleware, and image optimization through the Images binding.
 - **Custom worker entry:** a small `worker.ts` wraps OpenNext's handler and adds the `scheduled` handler for retries. OpenNext supports this pattern.
-- **Caching:** OpenNext's R2 incremental cache, plus a tag cache so on-demand `revalidateTag` works. OpenNext offers D1 and Durable Object based tag caches; the builder picks one. **[verify at build]**
+- **Caching:** OpenNext's R2 incremental cache, plus a tag cache so on-demand `updateTag` works. OpenNext offers D1 and Durable Object based tag caches; the builder picks one. **[verify at build]**
 - **Database access:**
   - The official `mongodb` driver with `nodejs_compat`. Zod schemas give each collection its type and validate input.
   - No Prisma: Prisma 7 does not support MongoDB.
