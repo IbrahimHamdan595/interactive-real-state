@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { addFloor, removeFloor } from "@/app/admin/content-actions";
 import { buttonClass } from "@/components/ui/button";
 import { Ltr } from "@/components/ui/Ltr";
@@ -8,6 +8,7 @@ import { Ltr } from "@/components/ui/Ltr";
 export function FloorList({ slug, floors }: { slug: string; floors: { number: number; drawn: boolean }[] }) {
   const [added, add, adding] = useActionState(addFloor.bind(null, slug), null);
   const [removed, remove, removing] = useActionState(removeFloor.bind(null, slug), null);
+  const [confirming, setConfirming] = useState<number | null>(null);
   return (
     <section aria-labelledby="floors-h" className="flex flex-col gap-3">
       <h2 id="floors-h" className="text-body font-medium">
@@ -22,12 +23,22 @@ export function FloorList({ slug, floors }: { slug: string; floors: { number: nu
               </span>
               <span className="text-small text-muted">{f.drawn ? "drawn" : "not drawn"}</span>
             </span>
-            <form action={remove}>
-              <input type="hidden" name="number" value={f.number} />
-              <button type="submit" disabled={removing} aria-label={`Remove floor ${f.number}`} className={buttonClass("outline", "disabled:opacity-50")}>
+            {confirming === f.number ? (
+              <form action={remove} className="flex flex-wrap items-center gap-3">
+                <input type="hidden" name="number" value={f.number} />
+                <span className="text-small text-text">Remove floor {f.number}? Its outline is deleted.</span>
+                <button type="submit" disabled={removing} aria-label={`Confirm remove floor ${f.number}`} className={buttonClass("primary", "disabled:opacity-50")}>
+                  Remove
+                </button>
+                <button type="button" onClick={() => setConfirming(null)} className={buttonClass("outline")}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setConfirming(f.number)} aria-label={`Remove floor ${f.number}`} className={buttonClass("outline")}>
                 Remove
               </button>
-            </form>
+            )}
           </li>
         ))}
       </ul>
