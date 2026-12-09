@@ -47,13 +47,18 @@ export async function requireStaff(allowed: Role[]): Promise<Staff> {
   try {
     // First, so a page guarded only by requireStaff is always dynamic, never prerendered as a static 404.
     const h = await headers();
-    const env = getCloudflareContext().env as Partial<Record<"ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_DEV_EMAIL", string>>;
+    const env = getCloudflareContext().env as Partial<Record<"ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_DEV_EMAIL", string>> & {
+      AUTH_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+    };
     const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = env;
     if (!teamDomain || !aud) throw new AccessDenied();
-    email = (
-      devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL, h.has("cf-ray")) ??
-      (await verifyAccessJwt(h.get("cf-access-jwt-assertion"), { teamDomain, aud })).email
-    ).toLowerCase();
+    const bypass = devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL, h.has("cf-ray"));
+    const token = h.get("cf-access-jwt-assertion");
+    // A flood of forged tokens from one IP must not cause a JWKS fetch each; no binding in local dev.
+    if (!bypass && token && env.AUTH_LIMITER && !(await env.AUTH_LIMITER.limit({ key: h.get("cf-connecting-ip") ?? "unknown" })).success) {
+      throw new AccessDenied();
+    }
+    email = (bypass ?? (await verifyAccessJwt(token, { teamDomain, aud })).email).toLowerCase();
   } catch (e) {
     unstable_rethrow(e);
     throw new AccessDenied();

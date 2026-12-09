@@ -4,7 +4,8 @@ import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload
 const ISS = "https://team.cloudflareaccess.com";
 const AUD = "aud-tag";
 
-const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+const env = vi.hoisted(() => ({}) as Record<string, unknown>);
+const limiter = vi.hoisted(() => ({ calls: [] as { key: string }[], success: true }));
 const req = vi.hoisted(() => ({ headers: {} as Record<string, string>, reads: 0 }));
 const db = vi.hoisted(() => ({
   users: [] as { email: string; role: string }[],
@@ -77,6 +78,11 @@ beforeEach(() => {
   db.calls = 0;
   db.fail = false;
   jwks.urls = [];
+  limiter.calls = [];
+  limiter.success = true;
+  env.AUTH_LIMITER = {
+    limit: async (o: { key: string }) => (limiter.calls.push(o), { success: limiter.success }),
+  };
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -258,4 +264,40 @@ it("a users lookup failure after a valid token is AdminUnavailable, logged by na
   expect(spy.mock.calls).toEqual([["auth: staff lookup failed", "Error"]]);
   expect(JSON.stringify(spy.mock.calls)).not.toContain("mongodb.net");
   expect(warn).not.toHaveBeenCalled();
+});
+
+// AUTH_LIMITER
+
+it("a limited IP is denied before any key fetch", async () => {
+  await withToken({ email: "owner@x.co" });
+  req.headers["cf-connecting-ip"] = "203.0.113.9";
+  limiter.success = false;
+  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+  expect(limiter.calls).toEqual([{ key: "203.0.113.9" }]);
+  expect(jwks.urls).toEqual([]);
+  expect(db.calls).toBe(0);
+});
+
+it("no token never touches the limiter", async () => {
+  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+  expect(limiter.calls).toEqual([]);
+});
+
+it("the dev bypass never touches the limiter", async () => {
+  req.headers = { host: "localhost:8787", "cf-access-jwt-assertion": "x.y.z" };
+  env.ACCESS_DEV_EMAIL = "owner@x.co";
+  await expect(requireStaff(["owner"])).resolves.toEqual({ email: "owner@x.co", role: "owner" });
+  expect(limiter.calls).toEqual([]);
+});
+
+it("an allowed IP proceeds as before, keyed unknown without an IP header", async () => {
+  await withToken({ email: "owner@x.co" });
+  await expect(requireStaff(["owner"])).resolves.toEqual({ email: "owner@x.co", role: "owner" });
+  expect(limiter.calls).toEqual([{ key: "unknown" }]);
+});
+
+it("a missing binding is skipped", async () => {
+  delete env.AUTH_LIMITER;
+  await withToken({ email: "owner@x.co" });
+  await expect(requireStaff(["owner"])).resolves.toEqual({ email: "owner@x.co", role: "owner" });
 });
