@@ -13,7 +13,7 @@ export async function saveAlertRecipients(_prev: FormState, form: FormData): Pro
   if (!parsed.ok) return { ok: false, message: parsed.field === "emails" ? "Check the email list." : "Check the WhatsApp numbers. Use the +961 format." };
   try {
     if (await writeRecipients(parsed.value, owner.email)) {
-      revalidatePath("/admin/compound"); // the form resets to its defaults after an action, so they must be the saved list
+      revalidatePath("/admin/compound"); // the form remounts with the saved list, so the textareas show the stored values
       return { ok: true, message: "Saved." };
     }
   } catch (e) {
