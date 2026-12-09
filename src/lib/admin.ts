@@ -15,6 +15,6 @@ export function parseAdminFilters(sp: Record<string, string | string[] | undefin
   const b = buildings.find((x) => x.slug === first(sp.building));
   if (!b) return {};
   const raw = first(sp.floor);
-  const floor = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
+  const floor = raw !== undefined && /^-?\d+$/.test(raw) ? Number(raw) : undefined;
   return floor !== undefined && b.floors.some((f) => f.number === floor) ? { building: b.slug, floor } : { building: b.slug };
 }

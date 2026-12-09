@@ -16,3 +16,8 @@ it("drops what it doesn't know", () => {
   expect(parseAdminFilters({ floor: "7" }, buildings)).toEqual({});
   expect(parseAdminFilters({ building: "b", floor: "8" }, buildings)).toEqual({ building: "b" });
 });
+
+it("filters by a basement floor", () => {
+  const withBasement = buildings.map((b) => (b.slug === "a" ? { ...b, floors: [...b.floors, { number: -1, d: "" }] } : b));
+  expect(parseAdminFilters({ building: "a", floor: "-1" }, withBasement)).toEqual({ building: "a", floor: -1 });
+});
