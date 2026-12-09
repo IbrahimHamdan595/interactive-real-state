@@ -49,7 +49,7 @@ export function CompoundView({
           <p className="display text-display-md">{b.name[locale]}</p>
           {b.published ? (
             <>
-              <p className="text-small text-muted">{t("building_floors", { count: b.floors.length })}</p>
+              <p className="text-small text-muted">{t("building_floors", { count: b.floors.filter((f) => f.d !== "").length })}</p>
               <StatusLabel status={count > 0 ? "available" : "sold"}>{t("units_available", { count })}</StatusLabel>
             </>
           ) : (

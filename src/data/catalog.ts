@@ -9,6 +9,9 @@ export function projectOf(c: Catalog): Project {
   return c.project;
 }
 
+// A coming-soon building shows only its name, so its render and outlines stay off the wire.
+export const forVisitor = (b: Building): Building => (b.published ? b : { ...b, tower: null, floors: [] });
+
 export function listBuildingsIn(c: Catalog): Building[] {
   return [...c.buildings].sort((a, b) => a.sortOrder - b.sortOrder);
 }
