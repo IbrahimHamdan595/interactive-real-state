@@ -177,7 +177,11 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
 
         <Turnstile
           key={attempt}
-          onToken={setToken}
+          // Turnstile retries failed challenges on its own, so a later token clears the notice.
+          onToken={(t) => {
+            setToken(t);
+            if (t) setWidgetFailed(false);
+          }}
           onError={() => {
             setToken(null);
             setWidgetFailed(true);
