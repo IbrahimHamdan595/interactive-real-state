@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Ltr } from "@/components/ui/Ltr";
 import type { Render } from "@/data/types";
 import { buttonClass } from "@/components/ui/button";
+import imageLoader from "@/lib/image-loader";
 import { useUpload } from "./useUpload";
 
 type Assigned = { ok: boolean; aspectChanged?: boolean };
@@ -32,8 +33,8 @@ export function ImageSlot({ label, render, assign }: { label: string; render: Re
   return (
     <section aria-labelledby={`${id}-h`} className="flex flex-col gap-3 rounded-xs border border-line bg-surface p-4 sm:flex-row sm:items-center sm:gap-6">
       <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-xs border border-line bg-ink sm:w-64 sm:shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of the stored render; the media route serves the sized variants */}
-        {render ? <img src={render.src} alt={`Current ${label}`} width={render.width} height={render.height} className="size-full object-cover" /> : <span className="text-small text-muted">No image yet</span>}
+        {/* eslint-disable-next-line @next/next/no-img-element -- admin preview; plain img so the loader's ?w= size is used */}
+        {render ? <img src={imageLoader({ src: render.src, width: 960 })} alt={`Current ${label}`} width={render.width} height={render.height} className="size-full object-cover" /> : <span className="text-small text-muted">No image yet</span>}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <h2 id={`${id}-h`} className="text-body font-medium">
