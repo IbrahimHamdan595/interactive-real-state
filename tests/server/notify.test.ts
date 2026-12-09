@@ -33,7 +33,7 @@ const st = (attempts = 1) => ({ sentAt: null, attempts, lastTryAt: t0, lastError
 const lead = (o: Partial<LeadDoc> = {}): LeadDoc => ({
   project: "p", building: "a", unit: "A-0703", name: "Ali Hassan", phone: "+96170123456", preferredDate: "2026-12-20",
   visitType: "onsite", locale: "en", device: "mobile", utm: {}, ipHash: "x", alerts: { email: st(), whatsapp: st() },
-  alertFailed: false, createdAt: t0, ...o,
+  alertFailed: false, createdAt: t0, verified: true, ...o,
 });
 const to = { emails: ["a@x.co", "b@x.co"], whatsappNumbers: ["+96170111111", "+96170222222"] };
 const cfg: AlertConfig = { resendKey: "k", from: "Alerts <a@x.co>", siteUrl: "https://x.test", whatsapp: { token: "t", phoneId: "123", template: "lead_alert", lang: "en" } };
@@ -214,6 +214,15 @@ describe("deliverNewLead", () => {
     expect(spy.mock.calls).toEqual([["alerts: deliver failed", "Error"]]);
     spy.mockRestore();
   });
+});
+
+it("emailMessage flags an unverified lead right after the title", () => {
+  const line = "Unverified: Cloudflare's bot check did not finish for this visitor.";
+  expect(emailMessage(lead({ verified: false }), "https://x.test").text.split("\n").slice(0, 4)).toEqual(["New visit request", line, "", "Name: Ali Hassan"]);
+  expect(emailMessage(lead({ verified: false }), "https://x.test").subject).toBe("Visit request: A-0703 (a)");
+  expect(emailMessage(lead(), "https://x.test").text).not.toContain("Unverified");
+  const { verified: _v, ...old } = lead();
+  expect(emailMessage(old as LeadDoc, "https://x.test").text).not.toContain("Unverified");
 });
 
 it("emailMessage copy", () => {

@@ -93,6 +93,44 @@ it("missing IP_HASH_SALT is 503 and stores nothing", async () => {
   untouched();
 });
 
+it("no token and an empty trap is stored unverified without calling Turnstile", async () => {
+  const res = await POST(req({ ...good, token: "", message: "" }));
+  expect(res.status).toBe(200);
+  expect(h.turnstile).not.toHaveBeenCalled();
+  const [lead, , , limit] = h.record.mock.calls[0];
+  expect(lead.verified).toBe(false);
+  expect(limit).toBe(2);
+});
+
+it("a missing token field is unverified too", async () => {
+  const { token: _t, ...noToken } = good;
+  expect((await POST(req(noToken))).status).toBe(200);
+  expect(h.record.mock.calls[0][0].verified).toBe(false);
+});
+
+it("a valid token is stored verified with the limit of 5", async () => {
+  expect((await POST(req(good))).status).toBe(200);
+  const [lead, , , limit] = h.record.mock.calls[0];
+  expect(lead.verified).toBe(true);
+  expect(limit).toBe(5);
+});
+
+it("an unverified request over the tighter limit is 429", async () => {
+  h.record.mockResolvedValue("limited");
+  const res = await POST(req({ ...good, token: "" }));
+  expect(res.status).toBe(429);
+  expect(h.record.mock.calls[0][3]).toBe(2);
+  expect(h.afters).toHaveLength(0);
+});
+
+it("a filled trap is 403 with or without a token and stores nothing", async () => {
+  for (const token of ["tok", ""]) {
+    const res = await POST(req({ ...good, token, message: "buy now" }));
+    expect(res.status).toBe(403);
+  }
+  untouched();
+});
+
 it("a failed bot check is 403 and stores nothing", async () => {
   h.turnstile.mockResolvedValue(false);
   const res = await POST(req(good));

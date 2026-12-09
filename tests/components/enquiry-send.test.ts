@@ -4,7 +4,7 @@ import { sendEnquiry } from "@/components/enquiry/send";
 const idle = { status: "idle" } as const;
 const form = () => {
   const f = new FormData();
-  const base = { name: "Rana", countryCode: "+961", phone: "70 123 456", date: "2026-12-20", visitType: "onsite", unit: "A-0703", locale: "ar", "cf-turnstile-response": "tok" };
+  const base = { name: "Rana", countryCode: "+961", phone: "70 123 456", date: "2026-12-20", visitType: "onsite", unit: "A-0703", locale: "ar", "cf-turnstile-response": "tok", message: "" };
   for (const [k, v] of Object.entries(base)) f.set(k, v);
   return f;
 };
@@ -37,6 +37,7 @@ describe("sendEnquiry", () => {
       visitType: "onsite",
       unit: "A-0703",
       locale: "ar",
+      message: "",
       token: "tok",
       utm: { source: "fb" },
     });

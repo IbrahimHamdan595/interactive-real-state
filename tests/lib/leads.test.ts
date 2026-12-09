@@ -33,7 +33,7 @@ const state = { sentAt: null, attempts: 2, lastTryAt: new Date("2026-12-09T10:00
 const row: LeadRow & { ipHash?: string } = {
   project: "p", building: "a", unit: "A-0703", name: "سامي", phone: "+96170123456", preferredDate: "2026-12-20", visitType: "onsite",
   locale: "ar", device: "mobile", utm: { source: "=HYPERLINK(\"x\")", medium: "cpc" }, ipHash: "deadbeef".repeat(8),
-  alerts: { email: state, whatsapp: null }, alertFailed: false, createdAt: new Date("2026-12-09T10:00:00Z"),
+  alerts: { email: state, whatsapp: null }, alertFailed: false, createdAt: new Date("2026-12-09T10:00:00Z"), verified: true,
 };
 
 describe("leadsCsv", () => {
@@ -41,7 +41,7 @@ describe("leadsCsv", () => {
   const lines = csv.split("\r\n");
   it("starts with the BOM and the exact header", () => {
     expect(lines[0]).toBe(
-      "﻿received_utc,name,phone,building,unit,preferred_date,visit_type,locale,device,utm_source,utm_medium,utm_campaign,utm_term,utm_content,email_alert,whatsapp_alert",
+      "﻿received_utc,name,phone,building,unit,preferred_date,visit_type,locale,device,utm_source,utm_medium,utm_campaign,utm_term,utm_content,email_alert,whatsapp_alert,verified",
     );
   });
   it("keeps Arabic, writes the phone raw, never writes ipHash", () => {
@@ -52,7 +52,13 @@ describe("leadsCsv", () => {
     expect(lines[1]).toContain(`"'=HYPERLINK(""x"")"`);
   });
   it("writes alert labels", () => {
-    expect(lines[1]).toMatch(/"Pending \(2 tries\)","Off"$/);
+    expect(lines[1]).toMatch(/"Pending \(2 tries\)","Off","yes"$/);
+  });
+  it("writes verified as yes or no, and yes when the field is missing", () => {
+    const last = (r: LeadRow) => leadsCsv([r]).split("\r\n")[1].split(",").pop();
+    expect(last({ ...row, verified: false })).toBe(`"no"`);
+    const { verified: _v, ...old } = row;
+    expect(last(old as LeadRow)).toBe(`"yes"`);
   });
 });
 

@@ -6,7 +6,7 @@ export type EnquiryResult =
   | { status: "sent"; unit?: string; date: string }
   | { status: "unavailable" | "limited" | "unverified" };
 
-const FIELDS = ["name", "countryCode", "phone", "date", "visitType", "unit", "locale"] as const;
+const FIELDS = ["name", "countryCode", "phone", "date", "visitType", "unit", "locale", "message"] as const;
 
 // Storage can be blocked or hold anything, so a failure sends no utm rather than no lead.
 function storedUtm() {

@@ -102,6 +102,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
                 </td>
                 <td className="py-2 pe-4">
                   {r.name}
+                  {r.verified === false && <span className="label ms-2 text-muted">Unverified</span>}
                   {r.alertFailed && <p className="mt-1 border-s-2 border-status-reserved ps-2 text-text">Alert failed</p>}
                 </td>
                 <td className="py-2 pe-4">

@@ -41,7 +41,8 @@ export function emailMessage(l: LeadDoc, siteUrl: string): { subject: string; te
   return {
     subject: `Visit request: ${unitLabel(l)}`,
     text: [
-      "New visit request", "",
+      "New visit request",
+      ...(l.verified === false ? ["Unverified: Cloudflare's bot check did not finish for this visitor."] : []), "",
       `Name: ${l.name}`, `Phone: ${l.phone}`, `Unit: ${unitLabel(l)}`, `Preferred date: ${l.preferredDate}`,
       `Visit: ${visit(l)}`, `Language: ${l.locale === "ar" ? "Arabic" : "English"}`, `Device: ${l.device}`,
       `Source: ${source}`, `Received: ${beirut.format(l.createdAt)}`, "",

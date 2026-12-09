@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { getProject, getUnit } from "@/data";
 import { cleanUtm, deviceClass, validateEnquiry } from "@/lib/enquiry";
 import { readBody, sameOrigin } from "@/server/http";
-import { hashIp, recordLead } from "@/server/leads";
+import { hashIp, RATE_LIMIT, recordLead, UNVERIFIED_LIMIT } from "@/server/leads";
 import { alertConfig, deliverNewLead } from "@/server/notify";
 import { verifyTurnstile } from "@/server/turnstile";
 
@@ -39,6 +39,8 @@ export async function POST(request: Request) {
   );
   if (!checked.ok) return bad(checked.errors);
   const v = checked.value;
+  // Hidden trap field: real visitors never fill it, so a bot gets a refusal and nothing is stored.
+  if (str(body.message) !== "") return empty(403);
 
   const env = getCloudflareContext().env as unknown as Record<string, unknown>;
   const secret = str(env.TURNSTILE_SECRET);
@@ -50,7 +52,9 @@ export async function POST(request: Request) {
 
   const ip = request.headers.get("cf-connecting-ip");
   const hostname = (request.headers.get("host") ?? "").replace(/:\d+$/, "");
-  if (!(await verifyTurnstile(str(body.token), { secret, ip, hostname }))) return empty(403);
+  // Turnstile fails for some networks, so no token means unverified with a tighter limit; a token that is sent must still pass.
+  const token = str(body.token);
+  if (token && !(await verifyTurnstile(token, { secret, ip, hostname }))) return empty(403);
 
   let result: Awaited<ReturnType<typeof recordLead>>;
   let unitCode: string | undefined;
@@ -70,9 +74,11 @@ export async function POST(request: Request) {
         device: deviceClass(request.headers.get("user-agent") ?? ""),
         utm: cleanUtm(body.utm),
         ipHash: await hashIp(ip ?? "local", salt),
+        verified: token !== "",
       },
       now,
       alertConfig(env).whatsapp !== null,
+      token ? RATE_LIMIT : UNVERIFIED_LIMIT,
     );
   } catch (e) {
     // Never log the raw error: driver messages carry the cluster hostname.

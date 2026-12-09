@@ -8,6 +8,7 @@ export type LeadDoc = {
   ipHash: string;
   alerts: { email: AlertState; whatsapp: AlertState | null }; // null: the channel was off at insert, never retried
   alertFailed: boolean;
+  verified: boolean; // false: no Turnstile token. Older documents have no field and count as verified
   createdAt: Date;
 };
 export type LeadRow = Omit<LeadDoc, "ipHash">;
@@ -49,7 +50,7 @@ export function csvCell(value: string, raw = false): string {
   return `"${v.replaceAll('"', '""')}"`;
 }
 
-const HEADER = "received_utc,name,phone,building,unit,preferred_date,visit_type,locale,device,utm_source,utm_medium,utm_campaign,utm_term,utm_content,email_alert,whatsapp_alert";
+const HEADER = "received_utc,name,phone,building,unit,preferred_date,visit_type,locale,device,utm_source,utm_medium,utm_campaign,utm_term,utm_content,email_alert,whatsapp_alert,verified";
 
 export function leadsCsv(rows: LeadRow[]): string {
   const lines = rows.map((r) =>
@@ -66,6 +67,7 @@ export function leadsCsv(rows: LeadRow[]): string {
       ...(["source", "medium", "campaign", "term", "content"] as const).map((k) => csvCell(r.utm[k] ?? "")),
       csvCell(alertLabel(r.alerts.email)),
       csvCell(alertLabel(r.alerts.whatsapp)),
+      csvCell(r.verified === false ? "no" : "yes"),
     ].join(","),
   );
   return `﻿${[HEADER, ...lines].join("\r\n")}\r\n`;

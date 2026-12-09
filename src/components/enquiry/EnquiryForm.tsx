@@ -47,8 +47,6 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
   const uid = useId();
   const [state, formAction, pending] = useActionState<EnquiryResult, FormData>(sendEnquiry, { status: "idle" });
   const [errs, setErrs] = useState<EnquiryField[]>([]);
-  const [token, setToken] = useState<string | null>(null);
-  const [widgetFailed, setWidgetFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [seen, setSeen] = useState(state);
   // Server errors replace the inline ones when a new result arrives.
@@ -56,13 +54,9 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
     setSeen(state);
     if (state.status === "invalid") setErrs(state.errors);
     // Any other refusal may have spent the token, so the next try gets a fresh widget.
-    else if (state.status !== "sent") {
-      setAttempt((a) => a + 1);
-      setToken(null);
-      setWidgetFailed(false);
-    }
+    else if (state.status !== "sent") setAttempt((a) => a + 1);
   }
-  const blocked = widgetFailed ? "unverified" : state.status === "unavailable" || state.status === "limited" || state.status === "unverified" ? state.status : null;
+  const blocked = state.status === "unavailable" || state.status === "limited" || state.status === "unverified" ? state.status : null;
   // The window depends on the visitor's day, so it is set after mount, never baked into the static page.
   const formRef = useRef<HTMLFormElement>(null);
   // A server rejection moves focus to the first bad field, so screen readers hear its error.
@@ -175,19 +169,10 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
           {bad("visitType") && <p className="border-s-2 border-status-reserved ps-2 text-small">{t("err_visit_type")}</p>}
         </fieldset>
 
-        <Turnstile
-          key={attempt}
-          // Turnstile retries failed challenges on its own, so a later token clears the notice.
-          onToken={(t) => {
-            setToken(t);
-            if (t) setWidgetFailed(false);
-          }}
-          onError={() => {
-            setToken(null);
-            setWidgetFailed(true);
-          }}
-        />
-        <button type="submit" disabled={pending || !token} className={buttonClass(blocked ? "outline" : "primary", "disabled:opacity-60")}>
+        {/* Trap for bots: real visitors never see or fill it. */}
+        <input type="text" name="message" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -start-[9999px] h-px w-px overflow-hidden opacity-0" />
+        <Turnstile key={attempt} />
+        <button type="submit" disabled={pending} className={buttonClass(blocked ? "outline" : "primary", "disabled:opacity-60")}>
           {t("enquiry_submit")}
         </button>
       </form>
