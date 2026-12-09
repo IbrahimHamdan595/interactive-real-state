@@ -228,6 +228,13 @@ it("uses the dev email on localhost without a token", async () => {
   await expect(requireStaff(["owner"])).resolves.toEqual({ email: "owner@x.co", role: "owner" });
 });
 
+it("ignores the dev email on an edge request that forges a local host", async () => {
+  // OpenNext copies X-Forwarded-Host into host, so a deployed request can arrive as "localhost".
+  req.headers = { host: "localhost", "x-forwarded-host": "localhost", "cf-ray": "8f1c2d3e4f5a6b7c-FRA" };
+  env.ACCESS_DEV_EMAIL = "owner@x.co";
+  await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);
+});
+
 it("ignores the dev email on a public host", async () => {
   env.ACCESS_DEV_EMAIL = "owner@x.co";
   await expect(requireStaff(["owner"])).rejects.toBeInstanceOf(AccessDenied);

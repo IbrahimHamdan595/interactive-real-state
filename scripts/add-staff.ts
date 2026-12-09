@@ -22,10 +22,8 @@ try {
   await client.db(MONGODB_DB).collection("users").updateOne({ email }, { $set: { email, role } }, { upsert: true });
   console.log(`added ${role}`);
 } catch (err) {
-  const e = err as Error;
-  // Driver messages can quote the URI or the key (e.g. a duplicate-key error), so both are redacted.
-  const msg = String(e.message).replace(/mongodb(\+srv)?:\/\/\S+/g, "<uri>").replace(/\S+@\S+/g, "<email>");
-  console.error(`add-staff failed: ${e.name}: ${msg}`);
+  // Driver messages can quote the URI, the key or the Atlas hostname, so only the error name is printed.
+  console.error(`add-staff failed: ${err instanceof Error ? err.name : "unknown"}`);
   process.exitCode = 1;
 } finally {
   await client?.close();

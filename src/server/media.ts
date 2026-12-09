@@ -40,6 +40,9 @@ export async function confirmUpload(key: string, uploadedBy: string, env: MediaE
   const head = await env.MEDIA.head(key);
   if (!head) return { ok: false, error: "missing" };
   const reject = async (error: UploadError) => {
+    // A concurrent request may have confirmed this key since the first read: never delete a confirmed key.
+    const now = await withDb((db) => db.collection("media").findOne({ key }, { projection: { _id: 0, width: 1, height: 1 } }));
+    if (now) return { ok: true as const, key, width: now.width as number, height: now.height as number };
     await env.MEDIA.delete(key);
     return { ok: false as const, error };
   };

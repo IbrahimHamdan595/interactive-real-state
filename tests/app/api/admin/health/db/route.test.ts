@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ deny: false, down: false, calls: [] as unknown[] }));
-const client = vi.hoisted(() => ({ pinged: 0, closed: 0 }));
+const client = vi.hoisted(() => ({ pinged: 0, closed: 0, fail: false }));
 
 vi.mock("@/server/auth", () => {
   class AccessDenied extends Error {}
@@ -19,7 +19,7 @@ vi.mock("@/server/auth", () => {
 });
 vi.mock("@/server/db", () => ({
   connectClient: async () => ({
-    db: () => ({ command: async () => (client.pinged++, { ok: 1 }) }),
+    db: () => ({ command: async () => { if (client.fail) throw new Error("getaddrinfo ENOTFOUND cluster0.ab12c.mongodb.net"); client.pinged++; return { ok: 1 }; } }),
     close: async () => {
       client.closed++;
     },
@@ -42,6 +42,7 @@ beforeEach(() => {
   auth.calls = [];
   client.pinged = 0;
   client.closed = 0;
+  client.fail = false;
 });
 
 it("returns 403 with exactly { ok: false } when access is denied, without touching the database", async () => {
@@ -74,4 +75,15 @@ it("pings the database and returns five numeric timings for staff", async () => 
   for (const k of ["ms", "connectMs", "opMs", "closeMs"]) expect(typeof body[k]).toBe("number");
   expect(client.pinged).toBe(1);
   expect(client.closed).toBe(1);
+});
+
+it("returns 503 and logs only a fixed message and the error name when the ping fails", async () => {
+  client.fail = true;
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  const res = await GET();
+  expect(res.status).toBe(503);
+  expect(await res.json()).toEqual({ ok: false });
+  expect(spy).toHaveBeenCalledWith("health: db ping failed", "Error");
+  expect(JSON.stringify(spy.mock.calls)).not.toContain("mongodb.net");
+  spy.mockRestore();
 });

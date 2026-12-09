@@ -33,7 +33,9 @@ export async function verifyAccessJwt(
   return { email: payload.email };
 }
 
-export function devBypassEmail(host: string, devEmail: string | undefined): string | null {
+// cf-ray is set by Cloudflare's edge on every request and a client can't remove it. OpenNext copies a client's X-Forwarded-Host into host, so host alone can be forged on the deployed Worker.
+export function devBypassEmail(host: string, devEmail: string | undefined, viaEdge = false): string | null {
+  if (viaEdge) return null;
   const hostname = host.replace(/:\d+$/, "");
   return devEmail && (hostname === "localhost" || hostname === "127.0.0.1") ? devEmail : null;
 }
@@ -49,7 +51,7 @@ export async function requireStaff(allowed: Role[]): Promise<Staff> {
     const { ACCESS_TEAM_DOMAIN: teamDomain, ACCESS_AUD: aud } = env;
     if (!teamDomain || !aud) throw new AccessDenied();
     email = (
-      devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL) ??
+      devBypassEmail(h.get("host") ?? "", env.ACCESS_DEV_EMAIL, h.has("cf-ray")) ??
       (await verifyAccessJwt(h.get("cf-access-jwt-assertion"), { teamDomain, aud })).email
     ).toLowerCase();
   } catch (e) {

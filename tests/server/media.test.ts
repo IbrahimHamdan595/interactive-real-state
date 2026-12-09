@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_UPLOAD_BYTES, hexToBase64 } from "../../src/lib/media";
 
-const dbm = vi.hoisted(() => ({ updateOne: vi.fn(async () => ({})), known: null as null | { width: number; height: number } }));
+const dbm = vi.hoisted(() => ({ updateOne: vi.fn(async () => ({})), known: null as null | { width: number; height: number }, sequence: null as null | ({ width: number; height: number } | null)[] }));
 vi.mock("../../src/server/db.ts", () => ({
-  withDb: async (fn: (db: unknown) => Promise<unknown>) => fn({ collection: () => ({ updateOne: dbm.updateOne, findOne: async () => dbm.known }) }),
+  withDb: async (fn: (db: unknown) => Promise<unknown>) => fn({ collection: () => ({ updateOne: dbm.updateOne, findOne: async () => (dbm.sequence ? dbm.sequence.shift() ?? null : dbm.known) }) }),
 }));
 import { confirmUpload, presignPut, startUploadFor, type MediaEnv } from "../../src/server/media";
 
@@ -59,7 +59,7 @@ describe("startUploadFor", () => {
 });
 
 describe("confirmUpload", () => {
-  beforeEach(() => { dbm.updateOne.mockClear(); dbm.known = null; });
+  beforeEach(() => { dbm.updateOne.mockClear(); dbm.known = null; dbm.sequence = null; });
   it("accepts a matching image and upserts once", async () => {
     const { e, calls } = env();
     expect(await confirmUpload(key, "ed@x.co", e)).toEqual({ ok: true, key, width: 3840, height: 2160 });
@@ -99,6 +99,14 @@ describe("confirmUpload", () => {
     expect(calls.get).not.toHaveBeenCalled();
     expect(calls.delete).not.toHaveBeenCalled();
     expect(dbm.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("does not delete a key that was confirmed while this request was checking it", async () => {
+    const { e, calls } = env({}, undefined, new Error("transient"));
+    // The first read sees no row; the re-read before delete sees the row a concurrent request wrote.
+    dbm.sequence = [null, { width: 3840, height: 2160 }];
+    expect(await confirmUpload(key, "ed@x.co", e)).toEqual({ ok: true, key, width: 3840, height: 2160 });
+    expect(calls.delete).not.toHaveBeenCalled();
   });
 
   it("propagates a failed MEDIA.get and deletes nothing", async () => {
