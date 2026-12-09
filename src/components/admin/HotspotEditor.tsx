@@ -95,6 +95,12 @@ function Editor({ render, mode, shapes, save }: Props) {
     movePoint(i, at(e));
   }
 
+  // A finished drag stops following the pointer but keeps `moved`, so the click that follows it is still ignored.
+  function endDrag() {
+    const d = drag.current;
+    drag.current = d?.moved ? { ...d, i: -1 } : null;
+  }
+
   function onPointClick(e: MouseEvent, i: number) {
     const d = drag.current;
     drag.current = null;
@@ -168,6 +174,8 @@ function Editor({ render, mode, shapes, save }: Props) {
                 drag.current = { i, x: e.clientX, y: e.clientY, moved: false };
               }}
               onPointerMove={(e) => onPointMove(e, i)}
+              onPointerUp={endDrag}
+              onLostPointerCapture={endDrag}
               onPointerCancel={() => {
                 drag.current = null;
               }}
