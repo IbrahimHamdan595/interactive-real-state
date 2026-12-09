@@ -1,6 +1,6 @@
 // Relative .ts imports: plain Node scripts import this file, and they have no "@/" alias.
 import { withDb } from "./db.ts";
-import type { AlertState, LeadDoc } from "../lib/leads.ts";
+import type { AlertState, LeadDoc, LeadFilter, LeadRow } from "../lib/leads.ts";
 
 export const RATE_LIMIT = 5;
 export const RATE_WINDOW_MS = 3_600_000;
@@ -23,4 +23,24 @@ export function recordLead(lead: NewLead, now: Date, whatsappOn: boolean): Promi
     const { insertedId } = await leads.insertOne(doc);
     return { id: insertedId.toHexString() };
   });
+}
+
+const dayStart = (d: string) => new Date(`${d}T00:00:00Z`);
+
+export function leadQuery(f: LeadFilter): Record<string, unknown> {
+  const q: Record<string, unknown> = {};
+  const createdAt: Record<string, Date> = {};
+  if (f.from) createdAt.$gte = dayStart(f.from);
+  if (f.to) createdAt.$lt = new Date(dayStart(f.to).getTime() + 86_400_000);
+  if (f.from || f.to) q.createdAt = createdAt;
+  if (f.building) q.building = f.building;
+  if (f.unit) q.unit = f.unit;
+  if (f.visitType) q.visitType = f.visitType;
+  return q;
+}
+
+export function listLeads(f: LeadFilter, limit: number): Promise<LeadRow[]> {
+  return withDb((db) =>
+    db.collection<LeadRow>("leads").find(leadQuery(f), { projection: { _id: 0, ipHash: 0 } }).sort({ createdAt: -1 }).limit(limit).toArray(),
+  ) as Promise<LeadRow[]>;
 }
