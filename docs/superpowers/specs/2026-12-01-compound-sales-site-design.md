@@ -224,14 +224,19 @@ The user's frontend brief, [`docs/frontend-brief.md`](../../frontend-brief.md), 
   The target is under 30 seconds per change.
 - **Buildings and floors:** names, sort order, tower render, floor list.
 - **Unit types and rooms:** specs, cutaway, rooms, interior stills.
-- **Media:** upload (§8). The system makes every size and format (A-02).
+- **Media:** upload in place (§8): each image slot has Upload or Replace, and there is no media library page. The system makes every size and format (A-02).
 - **Hotspot editor (A-03):**
   - Draw building polygons on the aerial, floor polygons on each tower, and room dots on each cutaway.
   - Click to add points, drag to move, delete a point, close a polygon.
   - Paths are saved in the image's pixel coordinates.
   - It reuses the viewer's SVG layer, so what staff draw is exactly what visitors see.
 - **Leads (A-04):** a table with filters (date, building, unit, channel) and CSV export. There is no delete.
-- **Users** (owner only): email and role.
+- **Users** (owner only): email and role. The owner adds staff, changes roles and removes the `users` row. The Access policy and session revocation stay manual, and the screen lists those steps (§6.1).
+
+**Decisions of 2026-12-04 (Plan 4):**
+- Staff edit the buildings, unit types and units that exist, and add or remove floors and rooms inside them. New buildings, unit types and units come from the signed unit list through an import script at content setup (Plan 6).
+- Old R2 objects are never deleted.
+- English and Arabic are both required on every name and description.
 
 ### 6.3 Freshness (A-01)
 
@@ -295,12 +300,15 @@ The unit is filled in from where the form was opened and shown as text, not as a
   1. The admin asks the server for a presigned `PUT` URL to R2, signed with the S3 API through a small Workers-friendly signer such as `aws4fetch`.
   2. The browser uploads straight to R2, because renders are far larger than a request should carry through the app.
   3. The admin confirms, and the server records the media document with its width and height, read through the Images binding's `info()` call, which isn't billed.
+- **Checksum:** the browser hashes the file (SHA-256) and the presigned `PUT` signs that checksum, so R2 refuses a body that doesn't match. The key is `{prefix}/{sha256}.{ext}`, so a confirmed key never changes.
+- **Limits (settled 2026-12-04):** JPEG, PNG or WebP, up to 20 MB, at least 1,920 px wide, and no side over 12,000 px. A file the confirm step rejects is deleted from R2.
 - **Keys:** `{developer}/{project}/{contentHash}.{ext}`, cached for one year as immutable.
-- **Serving:** Cloudflare Images transformations on the R2 originals, with `format=auto` (AVIF or WebP by browser), at widths 960, 1920 and 3840 (spec). Use the `next/image` loader that OpenNext documents, or build `/cdn-cgi/image/...` URLs directly.
+- **Serving:** Cloudflare Images transformations on the R2 originals, with `format=auto` (AVIF or WebP by browser), at widths 960, 1920 and 3840 (spec). It runs in a public route, `/media/{key}?w=960|1920|3840`, which reads the original through the R2 binding and resizes it with the Images binding. A custom `next/image` loader points media sources at that route and sends every other image to OpenNext's `/_next/image`.
+  - **Edge cache:** none yet. The Cache API has no effect on workers.dev, so an edge cache for `/media` waits for the custom domain (Plan 6).
   - About 50 originals at 3 widths is around 150 unique transformations a month, well inside the free 5,000.
   - Format doesn't count separately: AVIF and WebP at the same width count once.
   - **Above 1,200 px, images are WebP (decided 2026-12-03).** Cloudflare doesn't make AVIF above that size, so the 1920 and 3840 widths are served as WebP. This is accepted.
-- **Studio masters:** high-quality JPEG files, not PNG or EXR, to keep uploads small and transforms fast. Check the Cloudflare Images input limits before the studio delivers. **[verify at build]**
+- **Studio masters:** high-quality JPEG files, not PNG or EXR, to keep uploads small and transforms fast. The 20 MB and 12,000 px limits above settle the input-limit check (decided 2026-12-04).
 - **Open Graph images:** one per unit type, the cutaway at 1200 px wide, served through the same transformation (spec SEO target).
 
 ## 9. Render brief (compound version)
@@ -393,6 +401,8 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 
 ## 11. Data model (MongoDB)
 
+Documents that staff edit also carry `updatedAt` and `updatedBy`. Neither field is sent to the browser.
+
 **One database per developer on the shared Atlas cluster [call].** This replaces the spec's `tenant_id` column. Isolation comes from the database itself, so no query can forget a tenant filter. Translated text is `{ en, ar }`.
 
 | Collection | Key fields | Notes |
@@ -402,7 +412,7 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 | `unitTypes` | projectId, buildingId, slug, name, bedrooms, baths, areaSqm, description, cutaway {image, width, height}, rooms: [{slug, name, image, dotX, dotY, sortOrder}] | Rooms embedded. Unique on {buildingId, slug} |
 | `units` | projectId, buildingId, floorNumber, unitTypeId, code, status (available, reserved, sold), orientation, updatedAt | Separate collection: changes daily and is filtered. Index on {projectId, status} and {buildingId, floorNumber}; unique on {projectId, code} |
 | `leads` | projectId, buildingId, unitId, name, phone, preferredDate, visitType, locale, device, utm {source, medium, campaign, term, content}, ipHash, alerts {email, whatsapp: {sentAt, attempts, lastError}}, alertFailed, createdAt | Never deleted. Index on {ipHash, createdAt} and {projectId, createdAt} |
-| `media` | key, contentType, width, height, uploadedBy, createdAt | |
+| `media` | key, contentType, width, height, size, uploadedBy, createdAt | One row per confirmed upload |
 | `users` | email (unique), role | Matched against the Access JWT email |
 
 ## 12. Analytics
@@ -466,7 +476,7 @@ Launch includes the buildings whose renders arrived by week 5. The rest go live 
 | 1 | Foundation | Project setup, deploy, MongoDB spike | Done |
 | 2 | Viewer prototype | Compound → building → floor → residence → room, filters, visit form UI | Done |
 | 3 | Live data and admin login | MongoDB catalog, page cache, Access and roles, units status table, connection speed | Done: the exit test passed on the deployed Worker on 2026-12-04, with the change visible on the first load after the save |
-| 4 | Content admin | Media upload to R2, hotspot editor, buildings, unit types and rooms editing, users screen | |
+| 4 | Content admin | Media upload to R2, hotspot editor, buildings, unit types and rooms editing, users screen | Done: the exit test passed on the deployed Worker on 2026-12-09, with every change visible on the first load after the save. Carried items: `docs/superpowers/plans/2026-12-04-content-admin-ledger.md` |
 | 5 | Leads and alerts | Real enquiry storage, Turnstile, rate limit, 10 KB body limit, email and WhatsApp alerts, retry cron | |
 | 6 | Content and launch | Amenities and Location content, SEO, analytics, real-render budget, custom domain, workers.dev off, full CSP | |
 
