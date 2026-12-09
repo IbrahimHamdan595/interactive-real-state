@@ -27,7 +27,12 @@ export function Turnstile({ onToken, onError }: { onToken: (token: string | null
       return;
     }
     const api = window.turnstile;
-    if (!ready || !api || !box.current) return;
+    if (!ready || !box.current) return;
+    // A failed load is cached as settled, so later mounts reach here without the API.
+    if (!api) {
+      fail();
+      return;
+    }
     const id = api.render(box.current, {
       sitekey,
       action: "lead",
@@ -53,7 +58,7 @@ export function Turnstile({ onToken, onError }: { onToken: (token: string | null
     <>
       {/* While invisible the widget is still a flex item, so this cancels the form's gap-6 above it. */}
       <div ref={box} className={shown ? undefined : "-mt-6"} />
-      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={() => setReady(true)} onError={onError} />
+      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onLoad={() => setReady(true)} onReady={() => setReady(true)} onError={onError} />
     </>
   );
 }
