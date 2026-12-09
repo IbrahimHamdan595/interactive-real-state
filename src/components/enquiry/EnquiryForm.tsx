@@ -1,8 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
-import { submitEnquiry, type EnquiryResult } from "@/data/enquiry";
+import { useLocale, useTranslations } from "next-intl";
+import { sendEnquiry, type EnquiryResult } from "@/components/enquiry/send";
+import { Turnstile } from "@/components/enquiry/Turnstile";
 import { COUNTRY_CODES, dateWindow, splitCodes, validateEnquiry, type EnquiryField } from "@/lib/enquiry";
 import { buttonClass } from "@/components/ui/button";
 import { Ltr } from "@/components/ui/Ltr";
@@ -42,15 +43,26 @@ function Summary({ text, className }: { text: string; className?: string }) {
 
 export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; summary?: string; whatsappHref: string }) {
   const t = useTranslations();
+  const locale = useLocale();
   const uid = useId();
-  const [state, formAction, pending] = useActionState<EnquiryResult, FormData>(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useActionState<EnquiryResult, FormData>(sendEnquiry, { status: "idle" });
   const [errs, setErrs] = useState<EnquiryField[]>([]);
+  const [token, setToken] = useState<string | null>(null);
+  const [widgetFailed, setWidgetFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [seen, setSeen] = useState(state);
   // Server errors replace the inline ones when a new result arrives.
   if (state !== seen) {
     setSeen(state);
     if (state.status === "invalid") setErrs(state.errors);
+    // Any other refusal may have spent the token, so the next try gets a fresh widget.
+    else if (state.status !== "sent") {
+      setAttempt((a) => a + 1);
+      setToken(null);
+      setWidgetFailed(false);
+    }
   }
+  const blocked = widgetFailed ? "unverified" : state.status === "unavailable" || state.status === "limited" || state.status === "unverified" ? state.status : null;
   // The window depends on the visitor's day, so it is set after mount, never baked into the static page.
   const formRef = useRef<HTMLFormElement>(null);
   // A server rejection moves focus to the first bad field, so screen readers hear its error.
@@ -65,7 +77,7 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
   }, [state.status]);
 
   const whatsapp = (
-    <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={buttonClass(state.status === "unavailable" ? "primary" : "outline")}>
+    <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={buttonClass(blocked ? "primary" : "outline")}>
       {t("whatsapp_us")}
     </a>
   );
@@ -111,15 +123,16 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
 
   return (
     <div className="flex flex-col gap-6">
-      {state.status === "unavailable" && (
+      {blocked && (
         <>
           <p role="alert" className="border-s-2 border-status-reserved ps-2">
-            {t("enquiry_unavailable")}
+            {t(`enquiry_${blocked}`)}
           </p>
           {whatsapp}
         </>
       )}
       <form ref={formRef} noValidate action={formAction} onSubmit={onSubmit} onBlur={onBlur} onInput={onInput} className="flex flex-col gap-6">
+        <input type="hidden" name="locale" value={locale} />
         {unit && <input type="hidden" name="unit" value={unit} />}
         {summary && (
           <div className="flex flex-col gap-2">
@@ -162,12 +175,20 @@ export function EnquiryForm({ unit, summary, whatsappHref }: { unit?: string; su
           {bad("visitType") && <p className="border-s-2 border-status-reserved ps-2 text-small">{t("err_visit_type")}</p>}
         </fieldset>
 
-        <button type="submit" disabled={pending} className={buttonClass(state.status === "unavailable" ? "outline" : "primary", "disabled:opacity-60")}>
+        <Turnstile
+          key={attempt}
+          onToken={setToken}
+          onError={() => {
+            setToken(null);
+            setWidgetFailed(true);
+          }}
+        />
+        <button type="submit" disabled={pending || !token} className={buttonClass(blocked ? "outline" : "primary", "disabled:opacity-60")}>
           {t("enquiry_submit")}
         </button>
       </form>
 
-      {state.status !== "unavailable" && (
+      {!blocked && (
         <div className="flex flex-col gap-4 max-lg:order-first max-lg:flex-col-reverse">
           <p className="label text-center text-muted">{t("enquiry_or")}</p>
           {whatsapp}
