@@ -114,7 +114,7 @@ it("success stores the resolved unit and schedules the alert", async () => {
   expect(await res.json()).toEqual({ unit: "A-0703", date });
   expect(h.turnstile.mock.calls[0][1].hostname).toBe("site.test");
   const [lead, , whatsappOn] = h.record.mock.calls[0];
-  expect(lead).toMatchObject({ project: "cedar-heights", building: "a", unit: "A-0703", name: "Rita", phone: "+961123456", preferredDate: date, visitType: "onsite", locale: "ar", device: "mobile", utm: { source: "ig" } });
+  expect(lead).toMatchObject({ project: "cedar-heights", building: "a", unit: "A-0703", name: "Rita", phone: "+9613123456", preferredDate: date, visitType: "onsite", locale: "ar", device: "mobile", utm: { source: "ig" } });
   expect(lead.ipHash).toMatch(/^[0-9a-f]{64}$/);
   expect(Object.values(lead)).not.toContain("203.0.113.9");
   expect(whatsappOn).toBe(false);
