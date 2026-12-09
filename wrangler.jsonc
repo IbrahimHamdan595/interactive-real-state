@@ -21,5 +21,5 @@
   "observability": { "enabled": true },
   "images": { "binding": "IMAGES", "remote": true },
   "placement": { "region": "aws:eu-central-1" },
-  "vars": { "MONGODB_DB": "compound-dev", "ACCESS_TEAM_DOMAIN": "https://solitary-violet-1119.cloudflareaccess.com", "MEDIA_PREFIX": "dev/sample-compound", "MEDIA_BUCKET": "compound-site-media", "R2_ACCOUNT_ID": "deb472af32e0ff08a1a45c74a7594c60", "ACCESS_AUD": "e57e0b5a24829fff051a9caf8ad8ac7155f9808bd171f54b84517f183c17fd16", "TURNSTILE_SITE_KEY": "1x00000000000000000000AA", "ALERT_FROM": "Lead alerts <onboarding@resend.dev>", "WHATSAPP_ENABLED": "0", "WHATSAPP_TEMPLATE": "lead_alert", "WHATSAPP_TEMPLATE_LANG": "en", "SITE_URL": "https://compound-site.morning-firefly-503d.workers.dev" }
+  "vars": { "MONGODB_DB": "compound-dev", "ACCESS_TEAM_DOMAIN": "https://solitary-violet-1119.cloudflareaccess.com", "MEDIA_PREFIX": "dev/sample-compound", "MEDIA_BUCKET": "compound-site-media", "R2_ACCOUNT_ID": "deb472af32e0ff08a1a45c74a7594c60", "ACCESS_AUD": "e57e0b5a24829fff051a9caf8ad8ac7155f9808bd171f54b84517f183c17fd16", "TURNSTILE_SITE_KEY": "0x4AAAAAAGn2lyXLazxIBdxK", "ALERT_FROM": "Lead alerts <onboarding@resend.dev>", "WHATSAPP_ENABLED": "0", "WHATSAPP_TEMPLATE": "lead_alert", "WHATSAPP_TEMPLATE_LANG": "en", "SITE_URL": "https://compound-site.morning-firefly-503d.workers.dev" }
 }
