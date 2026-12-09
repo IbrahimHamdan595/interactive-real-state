@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { buildings, project, unitTypes, units } from "@/data/mock";
 
-const t = vi.hoisted(() => ({ log: [] as string[], deny: false }));
+const t = vi.hoisted(() => ({ log: [] as string[], deny: false, role: "owner" }));
 
 vi.mock("@/app/admin/guard", () => {
   const check = async () => {
     t.log.push("guard");
     if (t.deny) throw new Error("NEXT_NOT_FOUND");
-    return { email: "o@x.co", role: "owner" };
+    return { email: "o@x.co", role: t.role };
   };
   return { adminStaff: check, requireRole: check };
 });
@@ -15,6 +15,8 @@ vi.mock("@/data", () => ({
   getCatalog: async () => (t.log.push("read"), { project, buildings, unitTypes, units }),
   getProject: async () => (t.log.push("read"), project),
 }));
+vi.mock("@/server/recipients", () => ({ readRecipients: async () => (t.log.push("read", "recipients"), { emails: [], whatsappNumbers: [] }) }));
+vi.mock("@/server/db", () => ({ withDb: async (fn: (db: unknown) => unknown) => fn({}) }));
 vi.mock("@/server/staff", () => ({ listStaff: async () => (t.log.push("read"), []) }));
 // next/font needs the Next compiler.
 vi.mock("@/app/fonts", () => ({ fontVariables: "" }));
@@ -41,6 +43,7 @@ const rows: [string, () => unknown][] = [
 beforeEach(() => {
   t.log = [];
   t.deny = false;
+  t.role = "owner";
 });
 
 it.each(rows)("%s checks staff before any read", async (_, call) => {
@@ -52,4 +55,13 @@ it.each(rows)("%s reads nothing for a denied request", async (_, call) => {
   t.deny = true;
   await expect(call()).rejects.toThrow("NEXT_NOT_FOUND");
   expect(t.log).not.toContain("read");
+});
+
+it("compound page reads the alert recipients for the owner only", async () => {
+  await CompoundPage();
+  expect(t.log).toContain("recipients");
+  t.log = [];
+  t.role = "editor";
+  await CompoundPage();
+  expect(t.log).not.toContain("recipients");
 });

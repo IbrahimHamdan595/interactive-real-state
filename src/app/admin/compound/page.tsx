@@ -1,15 +1,19 @@
+import { AlertRecipientsForm } from "@/components/admin/AlertRecipientsForm";
 import { HotspotEditor } from "@/components/admin/HotspotEditor";
 import { ImageSlot } from "@/components/admin/ImageSlot";
 import { getCatalog } from "@/data";
 import { listBuildingsIn } from "@/data/catalog";
 import { pathToPoints } from "@/lib/geometry";
+import { withDb } from "@/server/db";
+import { readRecipients } from "@/server/recipients";
 import { requireRole } from "../guard";
 import { saveBuildingOutlines, setImage } from "../content-actions";
 
 export default async function CompoundPage() {
-  await requireRole(["owner", "editor"]); // before any read
+  const staff = await requireRole(["owner", "editor"]); // before any read
   const catalog = await getCatalog();
   const { project } = catalog;
+  const recipients = staff.role === "owner" ? await withDb(readRecipients) : null;
   const paths = new Map(project.buildingPaths.map((p) => [p.building, p.d]));
   const shapes = listBuildingsIn(catalog).map((b) => ({ id: b.slug, label: b.name.en, points: pathToPoints(paths.get(b.slug) ?? "") }));
   return (
@@ -23,6 +27,7 @@ export default async function CompoundPage() {
         </h2>
         <HotspotEditor render={project.aerial} mode="polygons" shapes={shapes} save={saveBuildingOutlines} />
       </section>
+      {recipients && <AlertRecipientsForm initial={recipients} />}
     </main>
   );
 }
