@@ -28,7 +28,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     console.error("layout: catalog load failed", e instanceof Error ? e.name : "unknown");
     return null;
   });
-  const { TURNSTILE_SITE_KEY } = getCloudflareContext().env as unknown as { TURNSTILE_SITE_KEY?: string };
+  const { TURNSTILE_SITE_KEY } = getCloudflareContext().env;
 
   return (
     <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} className={`h-full antialiased ${fontVariables}`}>
