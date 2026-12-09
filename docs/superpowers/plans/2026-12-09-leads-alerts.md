@@ -176,14 +176,14 @@
 
 **Interfaces:**
 - Produces in `src/lib/enquiry.ts`:
-  - `validateEnquiry` keeps its signature. A name containing `/[\p{Cc}‪-‮⁦-⁩]/u` is now a `"name"` error.
+  - `validateEnquiry` keeps its signature. A name containing `/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u` is now a `"name"` error.
   - `type Device = "mobile" | "tablet" | "desktop"` and `deviceClass(userAgent: string): Device`.
   - `UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const`, `type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>`.
   - `cleanUtm(raw: unknown): Utm`. It keeps only `UTM_KEYS`, only string values, trimmed, drops empty values and values containing `\p{Cc}`, and cuts each to 100 characters. A non-object gives `{}`.
   - `utmFromSearch(search: string): Utm` reads `utm_<key>` from a query string and returns `cleanUtm` of it.
 
 - [ ] **Step 1: Write the failing tests**
-  - `rejects a name with a newline, a tab or a bidi override`: `"Ali\nBcc: x"`, `"Ali\tX"` and `"Ali‮evil"` each give `errors` containing `"name"`. `"علي حسن"` is valid.
+  - `rejects a name with a newline, a tab or a bidi override`: `"Ali\nBcc: x"`, `"Ali\tX"` and `"Ali\u202Eevil"` each give `errors` containing `"name"`. `"علي حسن"` is valid.
   - `deviceClass`:
     - an iPhone Safari UA → `"mobile"`;
     - an Android UA with `Mobile` → `"mobile"`;
@@ -619,7 +619,7 @@
   - `parseRecipients`:
     - `"A@X.co, b@y.co\n\na@x.co"` → `["a@x.co", "b@y.co"]`;
     - `"bad"` → field `emails`;
-    - `"a​@x.co"` → field `emails`;
+    - `"a\u200B@x.co"` → field `emails`;
     - 11 emails → field `emails`;
     - `"+961 3 123 456"` → `["+9613123456"]`;
     - `"03123456"` → field `numbers`;
@@ -655,7 +655,7 @@
   - `alertLabel(state: AlertState | null): string`. It gives `"Off"` for null, `"Sent"` once `sentAt` is set, `"Failed"` at 10 or more attempts, and otherwise `"Pending (1 try)"` or `"Pending (N tries)"`.
   - `csvCell(value: string, raw = false): string`. It always wraps in double quotes and doubles inner quotes. Unless `raw`, a leading `=`, `+`, `-`, `@`, tab or CR gets a `'` prefix.
   - `leadsCsv(rows: LeadRow[]): string`.
-    - It starts with `﻿` and uses `\r\n` line ends.
+    - It starts with `\uFEFF` and uses `\r\n` line ends.
     - Header: `received_utc,name,phone,building,unit,preferred_date,visit_type,locale,device,utm_source,utm_medium,utm_campaign,utm_term,utm_content,email_alert,whatsapp_alert`.
     - `phone` is written with `raw = true`, because it is validated E.164.
 - Produces in `src/server/leads.ts`:
