@@ -95,16 +95,17 @@ describe("sendChannel email", () => {
     expect(body).not.toHaveProperty("html");
   });
   it("keys the send by the recipients and sender as sent", async () => {
-    const key = async (t: typeof to, c = cfg) => {
+    const key = async (t: typeof to, c = cfg, l = lead()) => {
       const f = stub();
-      await sendChannel("email", "abc", lead(), t, c, f);
+      await sendChannel("email", "abc", l, t, c, f);
       return ((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)["Idempotency-Key"];
     };
     const k = await key(to);
     expect(k.startsWith("lead-alert/abc/")).toBe(true);
-    expect(await key({ ...to })).toBe(k);
+    expect(await key({ ...to, emails: [...to.emails] })).toBe(k);
     expect(await key({ ...to, emails: ["a@x.co"] })).not.toBe(k);
     expect(await key(to, { ...cfg, from: "Other <o@x.co>" })).not.toBe(k);
+    expect(await key(to, cfg, lead({ name: "Someone Else" }))).not.toBe(k);
   });
   it("maps 500, 409, throw", async () => {
     await expect(sendChannel("email", "a", lead(), to, cfg, stub(new Response("x", { status: 500 })))).resolves.toBe("http-500");

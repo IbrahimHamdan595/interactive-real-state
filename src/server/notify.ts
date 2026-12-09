@@ -68,9 +68,9 @@ async function post(fetchFn: typeof fetch, url: string, headers: Record<string, 
   }
 }
 
-// A changed recipient list or sender gets a fresh key: Resend answers 409 to a reused key with a different body.
-async function alertKey(id: string, from: string, emails: string[]): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([from, emails])));
+// The key covers the whole request body: Resend answers 409 to a reused key with a different body.
+async function alertKey(id: string, body: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(body)));
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   return `lead-alert/${id}/${hex.slice(0, 16)}`;
 }
@@ -80,9 +80,10 @@ export async function sendChannel(channel: Channel, id: string, lead: LeadDoc, t
     if (!cfg.resendKey) return "config";
     if (!to.emails.length) return "no-recipients";
     const { subject, text } = emailMessage(lead, cfg.siteUrl);
+    const body = { from: cfg.from, to: to.emails, subject, text };
     return post(fetchFn, "https://api.resend.com/emails",
-      { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": await alertKey(id, cfg.from, to.emails) },
-      { from: cfg.from, to: to.emails, subject, text }, true); // Resend 409: the idempotency key was already used
+      { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": await alertKey(id, body) },
+      body, true); // Resend 409: the idempotency key was already used
   }
   const w = cfg.whatsapp;
   if (!w?.token || !w.phoneId) return "config";
