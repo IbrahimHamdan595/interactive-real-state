@@ -34,6 +34,8 @@ try {
   await db.collection("units").createIndex({ code: 1 }, { unique: true });
   await db.collection("users").createIndex({ email: 1 }, { unique: true });
   await db.collection("media").createIndex({ key: 1 }, { unique: true });
+  await db.collection("leads").createIndex({ ipHash: 1, createdAt: -1 });
+  await db.collection("leads").createIndex({ project: 1, createdAt: -1 });
   const n = (c: string) => db.collection(c).countDocuments();
   console.log(`projects ${await n("projects")}, buildings ${await n("buildings")}, unitTypes ${await n("unitTypes")}, units ${await n("units")}`);
   console.log(`inserted ${inserted}`);
