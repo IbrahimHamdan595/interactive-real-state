@@ -19,7 +19,8 @@ export function validateEnquiry(input: EnquiryInput, today: Date): EnquiryValida
   const errors: EnquiryField[] = [];
 
   const name = input.name.trim();
-  if (name.length < 1 || name.length > 100) errors.push("name");
+  // Control and bidi-override characters would let a name forge lines or reorder text in the alert.
+  if (name.length < 1 || name.length > 100 || /[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(name)) errors.push("name");
 
   // A trunk "0" before the number (03 123 456) is dropped so the E.164 form stays dialable.
   const phone = input.phone.replace(/[\s-]/g, "").replace(/^0+/, "");
@@ -46,4 +47,31 @@ export function splitCodes(summary: string): { text: string; ltr: boolean }[] {
     .split(/([A-Z0-9-]*\d[A-Z0-9-]*)/)
     .map((text, i) => ({ text, ltr: i % 2 === 1 }))
     .filter((p) => p.text);
+}
+
+export type Device = "mobile" | "tablet" | "desktop";
+
+// iPadOS in desktop mode sends a Mac user agent, so it reads as desktop.
+export function deviceClass(userAgent: string): Device {
+  if (/iPad|Tablet|PlayBook|Silk/i.test(userAgent) || (/Android/i.test(userAgent) && !/Mobile/i.test(userAgent))) return "tablet";
+  return /Mobi|iPhone|iPod|Android/i.test(userAgent) ? "mobile" : "desktop";
+}
+
+export const UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const;
+export type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>;
+
+export function cleanUtm(raw: unknown): Utm {
+  const out: Utm = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const key of UTM_KEYS) {
+    const v = (raw as Record<string, unknown>)[key];
+    const t = typeof v === "string" ? v.trim() : "";
+    if (t && !/\p{Cc}/u.test(t)) out[key] = t.slice(0, 100);
+  }
+  return out;
+}
+
+export function utmFromSearch(search: string): Utm {
+  const params = new URLSearchParams(search);
+  return cleanUtm(Object.fromEntries(UTM_KEYS.map((k) => [k, params.get(`utm_${k}`)])));
 }
