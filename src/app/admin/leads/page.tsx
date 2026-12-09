@@ -116,8 +116,12 @@ export default async function LeadsPage({ searchParams }: PageProps<"/admin/lead
                 </td>
                 <td className="py-2 pe-4 max-sm:hidden">{r.visitType === "video" ? "Video call" : "On-site"}</td>
                 <td className="py-2 pe-4 max-sm:hidden">{r.utm.source ?? "Direct"}</td>
-                <td className="py-2 pe-4">{alertLabel(r.alerts.email)}</td>
-                <td className="py-2 max-sm:hidden">{alertLabel(r.alerts.whatsapp)}</td>
+                <td className="py-2 pe-4" title={r.alerts.email?.lastError ?? undefined}>
+                  {alertLabel(r.alerts.email)}
+                </td>
+                <td className="py-2 max-sm:hidden" title={r.alerts.whatsapp?.lastError ?? undefined}>
+                  {alertLabel(r.alerts.whatsapp)}
+                </td>
               </tr>
             ))}
           </tbody>
