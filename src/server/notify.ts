@@ -54,7 +54,7 @@ export function emailMessage(l: LeadDoc, siteUrl: string): { subject: string; te
 export const whatsappParams = (l: LeadDoc): string[] =>
   [l.name, l.phone, unitLabel(l), l.preferredDate, visit(l)].map((v) => v.replace(/\s+/g, " ").trim().slice(0, 200) || "-");
 
-async function post(fetchFn: typeof fetch, url: string, headers: Record<string, string>, body: unknown): Promise<string | null> {
+async function post(fetchFn: typeof fetch, url: string, headers: Record<string, string>, body: unknown, conflictIsSent = false): Promise<string | null> {
   try {
     const res = await fetchFn(url, {
       method: "POST",
@@ -62,7 +62,7 @@ async function post(fetchFn: typeof fetch, url: string, headers: Record<string, 
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
-    return res.ok || res.status === 409 ? null : `http-${res.status}`;
+    return res.ok || (conflictIsSent && res.status === 409) ? null : `http-${res.status}`;
   } catch {
     return "network";
   }
@@ -75,7 +75,7 @@ export async function sendChannel(channel: Channel, id: string, lead: LeadDoc, t
     const { subject, text } = emailMessage(lead, cfg.siteUrl);
     return post(fetchFn, "https://api.resend.com/emails",
       { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": `lead-alert/${id}` },
-      { from: cfg.from, to: to.emails, subject, text });
+      { from: cfg.from, to: to.emails, subject, text }, true); // Resend 409: the idempotency key was already used
   }
   const w = cfg.whatsapp;
   if (!w?.token || !w.phoneId) return "config";

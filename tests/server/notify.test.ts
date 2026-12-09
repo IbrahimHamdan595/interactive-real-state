@@ -125,6 +125,9 @@ describe("sendChannel whatsapp", () => {
     expect(body.to).toBe("96170111111");
     expect(body.template.components[0].parameters[0]).toEqual({ type: "text", text: "Ali Hassan" });
   });
+  it("does not treat a 409 as sent", async () => {
+    await expect(sendChannel("whatsapp", "a", lead(), { emails: [], whatsappNumbers: ["+96170111111"] }, cfg, stub(new Response("x", { status: 409 })))).resolves.toBe("http-409");
+  });
   it("needs config and numbers", async () => {
     const f = stub();
     await expect(sendChannel("whatsapp", "a", lead(), to, { ...cfg, whatsapp: { ...cfg.whatsapp!, token: null } }, f)).resolves.toBe("config");
