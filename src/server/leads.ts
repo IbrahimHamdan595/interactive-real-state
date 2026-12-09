@@ -25,6 +25,7 @@ export function recordLead(lead: NewLead, now: Date, whatsappOn: boolean): Promi
   });
 }
 
+// shortcut: UTC calendar days (Beirut is UTC+2/+3), switch to Beirut midnights if sales filter by day
 const dayStart = (d: string) => new Date(`${d}T00:00:00Z`);
 
 export function leadQuery(f: LeadFilter): Record<string, unknown> {

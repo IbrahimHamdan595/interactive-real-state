@@ -87,12 +87,24 @@ describe("sendChannel email", () => {
     await expect(sendChannel("email", "abc", lead(), to, cfg, f)).resolves.toBeNull();
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.resend.com/emails");
-    expect(init.headers).toMatchObject({ "Idempotency-Key": "lead-alert/abc", Authorization: "Bearer k" });
+    expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^lead-alert\/abc\/[0-9a-f]{16}$/), Authorization: "Bearer k" });
     const body = JSON.parse(init.body as string);
     expect(body.to).toEqual(to.emails);
     expect(body.text).toContain("Ali Hassan");
     expect(body.text).toContain("+96170123456");
     expect(body).not.toHaveProperty("html");
+  });
+  it("keys the send by the recipients and sender as sent", async () => {
+    const key = async (t: typeof to, c = cfg) => {
+      const f = stub();
+      await sendChannel("email", "abc", lead(), t, c, f);
+      return ((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)["Idempotency-Key"];
+    };
+    const k = await key(to);
+    expect(k.startsWith("lead-alert/abc/")).toBe(true);
+    expect(await key({ ...to })).toBe(k);
+    expect(await key({ ...to, emails: ["a@x.co"] })).not.toBe(k);
+    expect(await key(to, { ...cfg, from: "Other <o@x.co>" })).not.toBe(k);
   });
   it("maps 500, 409, throw", async () => {
     await expect(sendChannel("email", "a", lead(), to, cfg, stub(new Response("x", { status: 500 })))).resolves.toBe("http-500");
@@ -143,8 +155,21 @@ describe("retryAlerts", () => {
   it("sends a claimed lead and records sentAt", async () => {
     withLead({ email: st(2), whatsapp: null });
     await expect(retryAlerts(t0)).resolves.toEqual({ tried: 1, sent: 1 });
-    expect(h.updates[0][1]).toEqual({ $inc: { "alerts.email.attempts": 1 }, $set: { "alerts.email.lastTryAt": t0 } });
-    expect(h.updates[1][1]).toEqual({ $set: { "alerts.email.sentAt": t0, "alerts.email.lastError": null } });
+    expect(h.updates[0][1]).toEqual({ $inc: { "alerts.email.attempts": 1 }, $set: { "alerts.email.lastTryAt": expect.any(Date) } });
+    expect(h.updates[1][1]).toEqual({ $set: { "alerts.email.sentAt": expect.any(Date), "alerts.email.lastError": null } });
+  });
+  it("claims only an unsent lead at the attempt it read, stamped with the claim time", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(t0.getTime() + 90_000));
+      withLead({ email: st(2), whatsapp: null });
+      await retryAlerts(t0);
+      expect(h.updates[0][0]).toEqual({ _id: "665f1c2e8f1b2a0012345678", "alerts.email.sentAt": null, "alerts.email.attempts": 2 });
+      const set = (h.updates[0][1] as { $set: Record<string, Date> }).$set;
+      expect(set["alerts.email.lastTryAt"]).toEqual(new Date(t0.getTime() + 90_000));
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("sends nothing when the claim is lost", async () => {
     withLead({ email: st(2), whatsapp: null });

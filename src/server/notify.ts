@@ -68,13 +68,20 @@ async function post(fetchFn: typeof fetch, url: string, headers: Record<string, 
   }
 }
 
+// A changed recipient list or sender gets a fresh key: Resend answers 409 to a reused key with a different body.
+async function alertKey(id: string, from: string, emails: string[]): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([from, emails])));
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `lead-alert/${id}/${hex.slice(0, 16)}`;
+}
+
 export async function sendChannel(channel: Channel, id: string, lead: LeadDoc, to: Recipients, cfg: AlertConfig, fetchFn: typeof fetch = fetch): Promise<string | null> {
   if (channel === "email") {
     if (!cfg.resendKey) return "config";
     if (!to.emails.length) return "no-recipients";
     const { subject, text } = emailMessage(lead, cfg.siteUrl);
     return post(fetchFn, "https://api.resend.com/emails",
-      { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": `lead-alert/${id}` },
+      { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": await alertKey(id, cfg.from, to.emails) },
       { from: cfg.from, to: to.emails, subject, text }, true); // Resend 409: the idempotency key was already used
   }
   const w = cfg.whatsapp;
@@ -93,9 +100,9 @@ export async function sendChannel(channel: Channel, id: string, lead: LeadDoc, t
 }
 
 // `attempt` is the number this try claimed; the 10th failure marks the lead.
-async function record(db: Db, id: string, ch: Channel, attempt: number, err: string | null, now: Date) {
+async function record(db: Db, id: string, ch: Channel, attempt: number, err: string | null) {
   const set: Record<string, unknown> = err === null
-    ? { [`alerts.${ch}.sentAt`]: now, [`alerts.${ch}.lastError`]: null }
+    ? { [`alerts.${ch}.sentAt`]: new Date(), [`alerts.${ch}.lastError`]: null }
     : { [`alerts.${ch}.lastError`]: err, ...(attempt >= MAX_ATTEMPTS && { alertFailed: true }) };
   await db.collection("leads").updateOne({ _id: new ObjectId(id) }, { $set: set });
 }
@@ -112,7 +119,7 @@ export async function deliverNewLead(id: string): Promise<void> {
       for (const ch of ["email", "whatsapp"] as const) {
         const state = lead.alerts[ch];
         if (!state) continue;
-        await record(db, id, ch, state.attempts, await sendChannel(ch, id, lead, to, cfg), new Date());
+        await record(db, id, ch, state.attempts, await sendChannel(ch, id, lead, to, cfg));
       }
     });
   } catch (e) {
@@ -133,12 +140,12 @@ export async function retryAlerts(now: Date): Promise<{ tried: number; sent: num
         const id = String((lead as unknown as { _id: unknown })._id);
         const claim = await leads.updateOne(
           { _id: (lead as unknown as { _id: ObjectId })._id, [`alerts.${ch}.sentAt`]: null, [`alerts.${ch}.attempts`]: a } as never,
-          { $inc: { [`alerts.${ch}.attempts`]: 1 }, $set: { [`alerts.${ch}.lastTryAt`]: now } },
+          { $inc: { [`alerts.${ch}.attempts`]: 1 }, $set: { [`alerts.${ch}.lastTryAt`]: new Date() } },
         );
         if (claim.modifiedCount !== 1) continue;
         tried++;
         const err = await sendChannel(ch, id, lead, to, cfg);
-        await record(db, id, ch, a + 1, err, now);
+        await record(db, id, ch, a + 1, err);
         if (err === null) sent++;
       }
     }
