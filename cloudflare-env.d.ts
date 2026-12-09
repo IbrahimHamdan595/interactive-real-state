@@ -6,6 +6,7 @@ interface __BaseEnv_CloudflareEnv {
 	MEDIA: R2Bucket;
 	NEXT_TAG_CACHE_D1: D1Database;
 	AUTH_LIMITER: RateLimit;
+	LEADS_LIMITER: RateLimit;
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
 	MONGODB_DB: "compound-dev";

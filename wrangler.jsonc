@@ -17,7 +17,7 @@
     { "binding": "NEXT_TAG_CACHE_D1", "database_name": "compound-site-tags", "database_id": "6dca7eb7-98d2-4066-89ce-54f4d18f4036" }
   ],
   "triggers": { "crons": ["* * * * *"] },
-  "ratelimits": [{ "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
+  "ratelimits": [{ "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }, { "name": "LEADS_LIMITER", "namespace_id": "1002", "simple": { "limit": 2, "period": 60 } }],
   "observability": { "enabled": true },
   "images": { "binding": "IMAGES", "remote": true },
   "placement": { "region": "aws:eu-central-1" },

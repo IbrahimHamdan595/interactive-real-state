@@ -56,6 +56,11 @@ export async function POST(request: Request) {
   const token = str(body.token);
   if (token && !(await verifyTurnstile(token, { secret, ip, hostname }))) return empty(403);
 
+  const ipHash = await hashIp(ip ?? "local", salt);
+  // The hourly count-then-insert is not atomic and tokenless requests have no per-request cost, so burst-limit them here.
+  const limiter = (env as { LEADS_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> } }).LEADS_LIMITER;
+  if (!token && limiter && !(await limiter.limit({ key: ipHash })).success) return empty(429);
+
   let result: Awaited<ReturnType<typeof recordLead>>;
   let unitCode: string | undefined;
   try {
@@ -73,7 +78,7 @@ export async function POST(request: Request) {
         locale: body.locale === "ar" ? "ar" : "en",
         device: deviceClass(request.headers.get("user-agent") ?? ""),
         utm: cleanUtm(body.utm),
-        ipHash: await hashIp(ip ?? "local", salt),
+        ipHash,
         verified: token !== "",
       },
       now,

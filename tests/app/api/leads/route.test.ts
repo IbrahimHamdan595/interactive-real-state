@@ -123,6 +123,27 @@ it("an unverified request over the tighter limit is 429", async () => {
   expect(h.afters).toHaveLength(0);
 });
 
+it("a tokenless burst over the limiter is 429 and stores nothing", async () => {
+  const limit = vi.fn(async () => ({ success: false }));
+  h.env = { ...h.env, LEADS_LIMITER: { limit } as never };
+  expect((await POST(req({ ...good, token: "" }))).status).toBe(429);
+  expect(h.record).not.toHaveBeenCalled();
+});
+
+it("a tokenless request under the limiter is stored, keyed by ipHash", async () => {
+  const limit = vi.fn(async () => ({ success: true }));
+  h.env = { ...h.env, LEADS_LIMITER: { limit } as never };
+  expect((await POST(req({ ...good, token: "" }))).status).toBe(200);
+  expect(limit).toHaveBeenCalledWith({ key: h.record.mock.calls[0][0].ipHash });
+});
+
+it("a verified request does not touch the limiter", async () => {
+  const limit = vi.fn(async () => ({ success: false }));
+  h.env = { ...h.env, LEADS_LIMITER: { limit } as never };
+  expect((await POST(req(good))).status).toBe(200);
+  expect(limit).not.toHaveBeenCalled();
+});
+
 it("a filled trap is 403 with or without a token and stores nothing", async () => {
   for (const token of ["tok", ""]) {
     const res = await POST(req({ ...good, token, message: "buy now" }));
