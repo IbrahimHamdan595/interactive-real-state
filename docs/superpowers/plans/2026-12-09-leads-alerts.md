@@ -227,7 +227,7 @@
   - `verifyTurnstile(token: string, opts: { secret: string; ip: string | null; hostname: string }, fetchFn: typeof fetch = fetch): Promise<boolean>`.
     - An empty token, or one over 2,048 characters, gives false without a fetch.
     - Otherwise it POSTs `URLSearchParams({ secret, response: token, remoteip? })` to `https://challenges.cloudflare.com/turnstile/v0/siteverify` with `signal: AbortSignal.timeout(10_000)`.
-    - True only when `success === true`, `hostname === opts.hostname` and `action === "lead"`. Test secrets matching `/^[123]x0{33}AA$/` skip the hostname and action checks.
+    - True only when `success === true`, `hostname === opts.hostname` and `action === "lead"`. Test secrets matching `/^[123]x0{31}AA$/` skip the hostname and action checks.
     - A non-OK status, a throw or a timeout gives false.
 
 - [ ] **Step 1: Write the failing tests**
