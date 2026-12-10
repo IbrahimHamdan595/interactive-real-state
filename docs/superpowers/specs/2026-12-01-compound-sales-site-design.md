@@ -262,29 +262,42 @@ The unit is filled in from where the form was opened and shown as text, not as a
 
 ### 7.3 Server flow (L-04, L-05)
 
-1. **Parse and validate** with Zod. Phone must be E.164 in shape (`^\+[1-9]\d{6,14}$`). The date must be today or later, within 6 months. Reject request bodies over 10 KB.
-2. **Bot check:** verify the Cloudflare Turnstile token on the server. Reject on failure.
-3. **Rate limit:**
-   - Compute `ipHash = SHA-256(ip + secret salt)`.
-   - Count leads with that hash in the last hour. At 5 or more, reject with 429.
-   - It's counted in MongoDB because Cloudflare's built-in rate limiter only counts over 10- or 60-second windows.
-   - The raw IP is never stored.
-4. **Insert the lead** with:
-   - unit, building, project, tenant
+`POST /api/leads` runs these steps in order. A refused request stores nothing, and the visitor sees a message with the WhatsApp button.
+
+1. **Same origin:** the `Origin` header must be the site's own; otherwise 403.
+2. **Parse and validate** with Zod. Phone must be E.164 in shape (`^\+[1-9]\d{6,14}$`). The date must be today or later, within 6 months. Bodies over 10 KB get 413; bad input gets 400.
+3. **Trap field:** the form carries a hidden `message` input that people never see or reach by keyboard. Any value in it gets 403.
+4. **Config:** without `TURNSTILE_SECRET` or `IP_HASH_SALT` the route answers 503.
+5. **Bot check:**
+   - With a Turnstile token, verify it on the server: `success`, the site's `hostname` and the `lead` action. A bad or forged token gets 403.
+   - **Without a token, accept the lead as unverified [call, 2026-12-09].** Turnstile fails with client errors 300010 and 600010 for visitors on Lebanese networks, on Wi-Fi and mobile data alike, even on Cloudflare's own troubleshooter page. A mandatory check would turn away the site's main audience, so the owner chose tighter limits for unverified requests instead. The widget hides itself when it fails, and Send stays enabled.
+6. **Rate limit:**
+   - Compute `ipHash = SHA-256(ip + secret salt)`. The raw IP is never stored.
+   - An unverified request first passes the Workers rate limiter `LEADS_LIMITER`: 2 per 60 seconds per ipHash. It stops a burst before the database count, which a burst could otherwise race.
+   - Then count every lead with that hash in the last hour: a verified request is refused at 5, an unverified one at 2. Refusals get 429.
+   - The hourly count lives in MongoDB because the Workers rate limiter only counts over 10- or 60-second windows.
+7. **Insert the lead** with:
+   - unit, building, project
    - locale
    - device class (mobile, tablet or desktop, from the user agent)
    - UTM fields (captured on landing and kept in `sessionStorage` until submit)
    - ipHash
+   - `verified` (false without a token)
    - `createdAt`
-   - notification state per channel
+   - alert state per channel
 
    From this point the lead is safe.
-5. **Respond to the visitor** with success.
-6. **Send the alerts** in `after()`:
-   - Resend email to the project's sales emails.
-   - WhatsApp Cloud API template message to the project's sales numbers.
+8. **Respond to the visitor** with success.
+9. **Send the alerts** in `after()`:
+   - Resend email to the project's alert emails. An unverified lead's email says so on its second line.
+   - WhatsApp Cloud API template message to the project's alert numbers, while that channel is on.
    - Record `sentAt` or the error per channel.
-7. **Retry failures:** a Cron Trigger runs every minute. It resends any channel without `sentAt`, up to 10 attempts. After that it marks the lead `alertFailed`, which shows in the admin.
+10. **Retry failures:**
+    - A Cron Trigger runs every minute. `worker.ts`'s `scheduled()` POSTs to `/api/cron/alerts` with `CRON_SECRET`.
+    - It retries up to 25 leads per channel whose alert has no `sentAt` and whose last try is at least 50 seconds old.
+    - Each try first claims the lead with one atomic update that raises `attempts` and sets `lastTryAt`, so overlapping runs never send twice.
+    - Each email carries an idempotency key made from the lead id and a hash of the email body. Resend answers 409 to a key it has already seen, and that counts as sent.
+    - After 10 attempts the lead is marked `alertFailed`, which shows in the admin. A lead that arrives while no recipient is set uses its 10 attempts in about 10 minutes, and its alert is never sent. The lead itself is kept.
 
 ### 7.4 Records
 
@@ -293,6 +306,11 @@ The unit is filled in from where the form was opened and shown as text, not as a
   - The developer's public number stays in the WhatsApp Business app, untouched. Moving a number onto the Cloud API normally takes it out of the app, and that app chat is the site's main conversion path.
   - One verified sender serves every future developer, so onboarding a developer needs no Meta paperwork from them.
   - Until the template is approved, email alerts work alone and the WhatsApp channel stays off by config.
+- **Recipients:** the owner edits the alert emails and WhatsApp numbers in Admin → Compound → Lead alerts. They are stored in `projects.alerts` and never committed.
+- **State at Plan 5 (2026-12-10):**
+  - Email goes out from Resend's test sender (`ALERT_FROM`). It delivers only to the address of the Resend account owner. A verified sender domain comes with the custom domain in Plan 6.
+  - WhatsApp is built but off: `WHATSAPP_ENABLED` is not `"1"`. While it's off, new leads store `alerts.whatsapp: null` and that channel is never retried.
+- **Admin → Leads** lists leads newest first, with filters for dates, building, unit and visit type. An unverified lead shows "Unverified" beside its name. The CSV export is UTF-8 with a byte order mark, so Excel shows Arabic correctly, and its last column is `verified` (`yes` or `no`).
 
 ## 8. Media
 
@@ -362,7 +380,9 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
 - **Runtime:**
   - Next.js App Router with TypeScript, on Cloudflare Workers through `@opennextjs/cloudflare`, on the Workers Paid plan.
   - OpenNext supports App Router, Route Handlers, ISR, `after()`, middleware, and image optimization through the Images binding.
-- **Custom worker entry:** a small `worker.ts` wraps OpenNext's handler and adds the `scheduled` handler for retries. OpenNext supports this pattern.
+- **Custom worker entry:** a small `worker.ts` wraps OpenNext's handler and adds the `scheduled` handler. Every minute it POSTs to `/api/cron/alerts` with `CRON_SECRET`, so the retries run inside the Next.js app (§7.3). OpenNext supports this pattern.
+- **Workers rate limiters:** `AUTH_LIMITER` (120 per 60 seconds per IP, on admin requests that carry an Access token) and `LEADS_LIMITER` (2 per 60 seconds per ipHash, on unverified leads). Their counts are per Cloudflare location and approximate, so they stop bursts; the hourly lead limit stays in MongoDB.
+- **A build needs Cloudflare's API:** `next.config.ts` calls `initOpenNextCloudflareForDev()`, which starts a remote proxy for the `remote` bindings (R2 media and Images) during `next build` as well. On 2026-12-09 the API's preview endpoint answered 500 from Beirut for about 12 hours, and no deploy could build until it recovered.
 - **Caching:** OpenNext's R2 incremental cache, plus a tag cache so on-demand `updateTag` works. OpenNext offers D1 and Durable Object based tag caches; the builder picks one. **[verify at build]**
 - **Database access:**
   - The official `mongodb` driver with `nodejs_compat`. Zod schemas give each collection its type and validate input.
@@ -392,8 +412,9 @@ Visitor phone ──► Cloudflare edge (custom domain, Turnstile, Access on /ad
   - `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID`
   - `TURNSTILE_SECRET`
   - `IP_HASH_SALT`
+  - `CRON_SECRET`
   - R2 signing keys
-  - `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are not secrets: they are committed `vars` in `wrangler.jsonc`.
+  - Committed `vars` in `wrangler.jsonc`, not secrets: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `TURNSTILE_SITE_KEY`, `ALERT_FROM`, `SITE_URL`, `WHATSAPP_ENABLED`, `WHATSAPP_TEMPLATE` and `WHATSAPP_TEMPLATE_LANG`. Alert recipients are data, never vars (§7.4).
 - **Libraries:**
   - Already chosen: `next`, `react`, `next-intl`, `tailwindcss`, `zod`, `mongodb`, `@opennextjs/cloudflare`, `wrangler`, `aws4fetch`, `jose` (Access JWT), `posthog-js`.
   - Add anything else only with a reason.
@@ -411,7 +432,7 @@ Documents that staff edit also carry `updatedAt` and `updatedBy`. Neither field 
 | `buildings` | projectId, slug, name, sortOrder, published, tower {image, width, height}, floors: [{number, label, d}] | Floors embedded: they are few and always read with the building. `tower` may be empty while unpublished |
 | `unitTypes` | projectId, buildingId, slug, name, bedrooms, baths, areaSqm, description, cutaway {image, width, height}, rooms: [{slug, name, image, dotX, dotY, sortOrder}] | Rooms embedded. Unique on {buildingId, slug} |
 | `units` | projectId, buildingId, floorNumber, unitTypeId, code, status (available, reserved, sold), orientation, updatedAt | Separate collection: changes daily and is filtered. Index on {projectId, status} and {buildingId, floorNumber}; unique on {projectId, code} |
-| `leads` | projectId, buildingId, unitId, name, phone, preferredDate, visitType, locale, device, utm {source, medium, campaign, term, content}, ipHash, alerts {email, whatsapp: {sentAt, attempts, lastError}}, alertFailed, createdAt | Never deleted. Index on {ipHash, createdAt} and {projectId, createdAt} |
+| `leads` | project, building, unit (code), name, phone, preferredDate, visitType, locale, device, utm {source, medium, campaign, term, content}, ipHash, verified, alerts {email, whatsapp: {sentAt, attempts, lastTryAt, lastError} or null}, alertFailed, createdAt | Never deleted. Index on {ipHash, createdAt}. `verified` is false for a lead sent without a Turnstile token; leads from before it existed have no field and count as verified. `alerts.whatsapp` is null when that channel was off at insert |
 | `media` | key, contentType, width, height, size, uploadedBy, createdAt | One row per confirmed upload |
 | `users` | email (unique), role | Matched against the Access JWT email |
 
@@ -477,7 +498,7 @@ Launch includes the buildings whose renders arrived by week 5. The rest go live 
 | 2 | Viewer prototype | Compound → building → floor → residence → room, filters, visit form UI | Done |
 | 3 | Live data and admin login | MongoDB catalog, page cache, Access and roles, units status table, connection speed | Done: the exit test passed on the deployed Worker on 2026-12-04, with the change visible on the first load after the save |
 | 4 | Content admin | Media upload to R2, hotspot editor, buildings, unit types and rooms editing, users screen | Done: the exit test passed on the deployed Worker on 2026-12-09, with every change visible on the first load after the save. Carried items: `docs/superpowers/plans/2026-12-04-content-admin-ledger.md` |
-| 5 | Leads and alerts | Real enquiry storage, Turnstile, rate limit, 10 KB body limit, email and WhatsApp alerts, retry cron | |
+| 5 | Leads and alerts | Real enquiry storage, Turnstile, rate limit, 10 KB body limit, email and WhatsApp alerts, retry cron | Done: the exit test passed on the deployed Worker on 2026-12-10. Test leads in English, and in Arabic for a unit, were stored and their alert emails sent within a second; a third request within the hour was refused. Turnstile does not finish on Lebanese networks, so leads from Lebanon arrive unverified (§7.3). WhatsApp is built but off until Meta approves the template. Carried items: `docs/superpowers/plans/2026-12-09-leads-alerts-ledger.md` |
 | 6 | Content and launch | Amenities and Location content, SEO, analytics, real-render budget, custom domain, workers.dev off, full CSP | |
 
 ## 16. Risks
@@ -491,6 +512,7 @@ Launch includes the buildings whose renders arrived by week 5. The rest go live 
 | The client asks for free camera movement | Show the week-2 prototype; the contract clause |
 | Availability goes stale | Inline status edits in the units table; CSV import after launch if needed |
 | An open Atlas allowlist | A least-privilege database user, a strong secret, TLS |
+| Turnstile fails for visitors on Lebanese networks, so most leads arrive without a bot check | Accept them as unverified: a hidden trap field, 2 per hour per connection, a burst limit, and an "Unverified" label in alerts and the admin (§7.3). Watch for spam; report the failure to Cloudflare |
 
 ## 17. To confirm with the developer
 
