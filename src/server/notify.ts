@@ -69,7 +69,7 @@ async function post(fetchFn: typeof fetch, url: string, headers: Record<string, 
   }
 }
 
-// The key covers the whole request body: Resend answers 409 to a reused key with a different body.
+// The key covers the whole body, so a 409 can only mean a request with this key is still in progress; a repeat returns the first response.
 async function alertKey(id: string, body: unknown): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(body)));
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -84,7 +84,7 @@ export async function sendChannel(channel: Channel, id: string, lead: LeadDoc, t
     const body = { from: cfg.from, to: to.emails, subject, text };
     return post(fetchFn, "https://api.resend.com/emails",
       { Authorization: `Bearer ${cfg.resendKey}`, "Idempotency-Key": await alertKey(id, body) },
-      body, true); // Resend 409: the idempotency key was already used
+      body, true); // a 409 means a request with this key is still in progress
   }
   const w = cfg.whatsapp;
   if (!w?.token || !w.phoneId) return "config";

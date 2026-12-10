@@ -137,6 +137,22 @@ it("a tokenless request under the limiter is stored, keyed by ipHash", async () 
   expect(limit).toHaveBeenCalledWith({ key: h.record.mock.calls[0][0].ipHash });
 });
 
+it("a limiter that throws is logged and the request is stored", async () => {
+  const limit = vi.fn(async () => { throw new Error("binding down 203.0.113.9"); });
+  h.env = { ...h.env, LEADS_LIMITER: { limit } as never };
+  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect((await POST(req({ ...good, token: "" }))).status).toBe(200);
+  expect(h.record).toHaveBeenCalledTimes(1);
+  expect(spy.mock.calls).toEqual([["leads: limiter failed"]]);
+  spy.mockRestore();
+});
+
+it("a filled trap with IP_HASH_SALT missing is 403, not 503", async () => {
+  delete h.env.IP_HASH_SALT;
+  expect((await POST(req({ ...good, message: "buy now" }))).status).toBe(403);
+  untouched();
+});
+
 it("a verified request does not touch the limiter", async () => {
   const limit = vi.fn(async () => ({ success: false }));
   h.env = { ...h.env, LEADS_LIMITER: { limit } as never };

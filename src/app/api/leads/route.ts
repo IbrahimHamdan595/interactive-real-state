@@ -59,7 +59,15 @@ export async function POST(request: Request) {
   const ipHash = await hashIp(ip ?? "local", salt);
   // The hourly count-then-insert is not atomic and tokenless requests have no per-request cost, so burst-limit them here.
   const limiter = (env as { LEADS_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> } }).LEADS_LIMITER;
-  if (!token && limiter && !(await limiter.limit({ key: ipHash })).success) return empty(429);
+  if (!token && limiter) {
+    let allowed = true;
+    try {
+      allowed = (await limiter.limit({ key: ipHash })).success;
+    } catch {
+      console.error("leads: limiter failed"); // the hourly count in recordLead still applies
+    }
+    if (!allowed) return empty(429);
+  }
 
   let result: Awaited<ReturnType<typeof recordLead>>;
   let unitCode: string | undefined;

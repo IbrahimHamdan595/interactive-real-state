@@ -17,7 +17,7 @@ vi.mock("@/server/db", () => ({
     }),
 }));
 
-import { hashIp, leadQuery, listLeads, recordLead, type NewLead } from "@/server/leads";
+import { hashIp, ipKey, leadQuery, listLeads, recordLead, type NewLead } from "@/server/leads";
 
 const now = new Date("2026-12-09T10:00:00Z");
 const lead: NewLead = {
@@ -38,6 +38,26 @@ describe("hashIp", () => {
   });
   it("changes with the salt", async () => {
     expect(await hashIp("1.2.3.4", "t")).not.toBe(await hashIp("1.2.3.4", "s"));
+  });
+});
+
+describe("ipKey", () => {
+  it("keeps IPv4 and unwraps IPv4-mapped", () => {
+    expect(ipKey("1.2.3.4")).toBe("1.2.3.4");
+    expect(ipKey("::ffff:1.2.3.4")).toBe("1.2.3.4");
+  });
+  it("reduces IPv6 to its /64", () => {
+    expect(ipKey("2a06:98c0:3600::103")).toBe("2a06:98c0:3600:0::/64");
+    expect(ipKey("2A06:98C0:3600:0000:1:2:3:4")).toBe("2a06:98c0:3600:0::/64");
+    expect(ipKey("2a06:98c0:3600:1::5")).toBe("2a06:98c0:3600:1::/64");
+    expect(ipKey("::1")).toBe("0:0:0:0::/64");
+  });
+  it("returns anything else unchanged", () => {
+    for (const s of ["local", "1:2:3:4:5:6:7", "1::2::3", "12345::1", "g::1", "1:2:3:4:5:6:7:8:9"]) expect(ipKey(s)).toBe(s);
+  });
+  it("hashIp groups one /64 and separates others", async () => {
+    expect(await hashIp("2a06:98c0:3600::1", "s")).toBe(await hashIp("2a06:98c0:3600:0:aa:bb:cc:dd", "s"));
+    expect(await hashIp("2a06:98c0:3600::1", "s")).not.toBe(await hashIp("2a06:98c0:3601::1", "s"));
   });
 });
 

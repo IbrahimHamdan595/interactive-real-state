@@ -6,8 +6,22 @@ export const RATE_LIMIT = 5;
 export const UNVERIFIED_LIMIT = 2;
 export const RATE_WINDOW_MS = 3_600_000;
 
+// One IPv6 /64 is one visitor: a single subscriber holds the whole range and can send from any address in it.
+export function ipKey(ip: string): string {
+  if (ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1);
+  if (!ip.includes(":")) return ip;
+  const halves = ip.split("::");
+  if (halves.length > 2) return ip;
+  const [head, tail] = halves.map((h) => (h ? h.split(":") : []));
+  const gap = 8 - head.length - (tail?.length ?? 0);
+  if (halves.length === 2 ? gap < 1 : gap !== 0) return ip;
+  const groups = [...head, ...Array<string>(halves.length === 2 ? gap : 0).fill("0"), ...(tail ?? [])];
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/i.test(g))) return ip;
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":") + "::/64";
+}
+
 export async function hashIp(ip: string, salt: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + salt));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ipKey(ip) + salt));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
