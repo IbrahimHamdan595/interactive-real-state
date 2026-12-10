@@ -8,7 +8,7 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..2d41330`, plu
 - **Second final review** (over Task 12 and the fixes after the first one): one Important finding, fixed in `2d41330`. One IPv6 /64 could rotate source addresses past both unverified limits, because the F3 ruling had rested on Turnstile gating every lead. Both limits now key IPv6 by its /64. The same fix makes a throwing `LEADS_LIMITER` fail open (the hourly count still applies) and pins the trap check before the config check.
 - **Deploys:**
   - First deployed on 2026-12-09 (version `c7cc2f16`).
-  - The fallback deployed on 2026-12-10 at 07:10 UTC (version `bc0fc83e`). The IPv6 fix (`2d41330`) came after this deploy. Before that, every build failed for about 12 hours: Cloudflare's API answered 500 on the edge-preview endpoint through the Beirut data centre, and its status page showed Workers as degraded. Nothing in our config caused it, since the config that had deployed earlier failed the same way.
+  - The fallback deployed on 2026-12-10 at 07:10 UTC (version `bc0fc83e`). The IPv6 fix (`2d41330`) deployed at 09:24 UTC (version `6c86d1f4`). After it, `/en/visit` and `/ar/visit` loaded with Send enabled, the trap hidden and no horizontal scroll, and `/api/leads` refused a foreign origin (403) and bad input (400). Before that, every build failed for about 12 hours: Cloudflare's API answered 500 on the edge-preview endpoint through the Beirut data centre, and its status page showed Workers as degraded. Nothing in our config caused it, since the config that had deployed earlier failed the same way.
 
 ## Verified live
 - **Exit test (2026-12-10, on `bc0fc83e`):**
