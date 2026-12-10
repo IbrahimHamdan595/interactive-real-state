@@ -2,7 +2,7 @@
 
 Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..2d41330`, plus the docs commits). It ran Tasks 1–11 as planned, plus Task 12, added on 2026-12-09 after the live test showed that Turnstile fails for visitors on Lebanese networks.
 - Every task review ended clean.
-- **Security review (Task 11, Step 1):** no Critical, High or Medium issue. Its three Low findings (F1–F3) are below.
+- **Security review (Task 11, Step 1):** no Critical, High or Medium issue. It had three Low findings: F1 and F2 are below, and F3 was fixed in `2d41330` (see the second final review).
 - **First final review:** one Important finding. The Resend idempotency key could hide a lost email after the recipient list changed. It was fixed so the key hashes the whole email body, and the fix wave was re-reviewed clean.
 - **Task 12 security check:** found a burst race on the unverified path: the count runs before the insert, so parallel requests could store more than the limit and spend Resend's daily quota. It was fixed with the `LEADS_LIMITER` binding (`450e3d7`).
 - **Second final review** (over Task 12 and the fixes after the first one): one Important finding, fixed in `2d41330`. One IPv6 /64 could rotate source addresses past both unverified limits, because the F3 ruling had rested on Turnstile gating every lead. Both limits now key IPv6 by its /64. The same fix makes a throwing `LEADS_LIMITER` fail open (the hourly count still applies) and pins the trap check before the config check.
@@ -50,7 +50,7 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..2d41330`, plu
 ## Plan 6 (content and launch)
 - **CSP:** allow `https://challenges.cloudflare.com` in `script-src` and `frame-src`.
 - **Email:** verify the custom domain in Resend, then change `ALERT_FROM`. Today the test sender delivers only to the Resend account owner's address.
-- **Custom domain:** add it to the Turnstile widget's hostnames, and point `SITE_URL` at it.
+- **Custom domain:** add it to the Turnstile widget's hostnames, and point `SITE_URL` at it. Keep the zone's Pseudo IPv4 setting off: with "Overwrite Headers", `cf-connecting-ip` becomes a made-up IPv4 per IPv6 address, which would undo the /64 grouping.
 - **Analytics:** the `form_submit` event (spec §12).
 - **Data:** test leads live in `compound-dev`: 5 from 2026-12-09 and 3 from 2026-12-10. The live database starts empty. This joins Plan 4's "split dev and live data".
 - **F2 (Low):** OpenNext buffers the whole POST body before routing, so the 10,240-byte cap limits parsing, not memory (the 413 still holds). Option: a `content-length` pre-check in `worker.ts`.
