@@ -1,13 +1,14 @@
 # Plan 5 ledger: carried items
 
-Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plus this docs commit). It ran Tasks 1–11 as planned, plus Task 12, added on 2026-12-09 after the live test showed that Turnstile fails for visitors on Lebanese networks.
+Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..2d41330`, plus the docs commits). It ran Tasks 1–11 as planned, plus Task 12, added on 2026-12-09 after the live test showed that Turnstile fails for visitors on Lebanese networks.
 - Every task review ended clean.
 - **Security review (Task 11, Step 1):** no Critical, High or Medium issue. Its three Low findings (F1–F3) are below.
 - **First final review:** one Important finding. The Resend idempotency key could hide a lost email after the recipient list changed. It was fixed so the key hashes the whole email body, and the fix wave was re-reviewed clean.
 - **Task 12 security check:** found a burst race on the unverified path: the count runs before the insert, so parallel requests could store more than the limit and spend Resend's daily quota. It was fixed with the `LEADS_LIMITER` binding (`450e3d7`).
+- **Second final review** (over Task 12 and the fixes after the first one): one Important finding, fixed in `2d41330`. One IPv6 /64 could rotate source addresses past both unverified limits, because the F3 ruling had rested on Turnstile gating every lead. Both limits now key IPv6 by its /64. The same fix makes a throwing `LEADS_LIMITER` fail open (the hourly count still applies) and pins the trap check before the config check.
 - **Deploys:**
   - First deployed on 2026-12-09 (version `c7cc2f16`).
-  - The fallback deployed on 2026-12-10 at 07:10 UTC (version `bc0fc83e`). Before that, every build failed for about 12 hours: Cloudflare's API answered 500 on the edge-preview endpoint through the Beirut data centre, and its status page showed Workers as degraded. Nothing in our config caused it, since the config that had deployed earlier failed the same way.
+  - The fallback deployed on 2026-12-10 at 07:10 UTC (version `bc0fc83e`). The IPv6 fix (`2d41330`) came after this deploy. Before that, every build failed for about 12 hours: Cloudflare's API answered 500 on the edge-preview endpoint through the Beirut data centre, and its status page showed Workers as degraded. Nothing in our config caused it, since the config that had deployed earlier failed the same way.
 
 ## Verified live
 - **Exit test (2026-12-10, on `bc0fc83e`):**
@@ -15,7 +16,7 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plu
   - **Second English request (07:16):** its email went out at once.
   - **Arabic request for unit A8A, same connection (07:47):** refused with 429 and the Arabic "too many requests" message. Nothing was stored.
   - **Arabic request for unit A8A, after the hour (08:40):** stored unverified with the unit, building and locale, and its email went out 1 s later.
-  - **Admin → Leads:** "Unverified" shows beside the name on the new rows, and the page has no horizontal scroll at 390 px.
+  - **Admin → Leads:** "Unverified" shows beside the name on the new rows, and the page has no horizontal scroll at 390 px. A failed alert cell's tooltip shows its last error (`no-recipients`).
   - **CSV:** UTF-8 with a byte order mark, and the header ends with `verified`. The new rows say `no` and the older ones `yes`. The Arabic name is intact, and the alert column says `Sent`.
   - **Visit form at 390 and 1440 px, in en and ar:** no horizontal scroll (RTL `scrollLeft` stays 0), the trap input is off-screen and out of the accessibility tree, Send is enabled, and no "Verification failed" panel shows.
 - **Smoke checks (2026-12-09):**
@@ -31,9 +32,11 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plu
 ## For the user
 - **Report the Turnstile failure to Cloudflare.** Cloudflare's troubleshooter at `debug.challenges.cloudflare.com` fails from Lebanese Wi-Fi and mobile data with 300010, "Turnstile Failed Despite Passing All Checks".
 - **Check the three alert emails from 2026-12-10 arrived,** each starting with the "Unverified" line. Resend accepted all three.
+- **Check the recipients form (not done yet, about 2 minutes).** In Admin → Compound → Lead alerts, enter `bad` and press Save alerts: it should be refused and keep what you typed. Then save the real list: the form should show the saved, cleaned-up list.
 - **Set the alert recipients before launch.** A lead that arrives while none is set uses its 10 attempts in about 10 minutes, and its alert is never sent. The lead itself is kept.
 
 ## Before WhatsApp is switched on
+- **Decide whether the template says "unverified"** before submitting it to Meta. Today it has 5 fixed parameters and can't, and changing an approved template needs a new approval.
 - **Meta setup:** create the utility template `lead_alert` in English, with 5 body parameters (name, phone, unit, date, visit type). Once Meta approves it, set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` and change `WHATSAPP_ENABLED` to `"1"`. Each sales number opts in once (spec §7.4).
 - **No idempotency on WhatsApp.** A send to 10 numbers can outlast the 50 s gate, so an overlapping run could send twice. Add a key, or gate on a longer idle time.
 - **Tests:**
@@ -50,9 +53,8 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plu
 - **Custom domain:** add it to the Turnstile widget's hostnames, and point `SITE_URL` at it.
 - **Analytics:** the `form_submit` event (spec §12).
 - **Data:** test leads live in `compound-dev`: 5 from 2026-12-09 and 3 from 2026-12-10. The live database starts empty. This joins Plan 4's "split dev and live data".
-- **F3 (Low):** the full-IP hash lets one IPv6 /64 rotate addresses past the hourly limit. Option: hash the /64 for IPv6.
 - **F2 (Low):** OpenNext buffers the whole POST body before routing, so the 10,240-byte cap limits parsing, not memory (the 413 still holds). Option: a `content-length` pre-check in `worker.ts`.
-- **Leads screen index:** add `{ createdAt: -1 }` for the newest-first list. Only `{ ipHash, createdAt }` exists.
+- **Leads screen index:** add `{ createdAt: -1 }` for the newest-first list. The seed creates `{ ipHash, createdAt }` and `{ project, createdAt }`, and neither serves an unfiltered sort by `createdAt`.
 - **Generated types:** `cloudflare-env.d.ts` follows the local `.dev.vars` (it still lists `ENQUIRY_DEMO` and lacks the Resend and WhatsApp names). Regenerate it from a clean variable list.
 
 ## Later (no plan yet)
@@ -80,6 +82,10 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plu
   - "Bearer " with an empty secret on the cron route;
   - phone-number dedupe, and more than 10 raw entries collapsing to 10 or fewer, in the recipients parser;
   - Silk and tablet user agents.
+- **Recipients form, after a save:** the whole form is keyed and remounts, so keyboard focus drops to the page and "Saved." may not be announced. Key only the textareas.
+- **Turnstile box:** when it fails after the interactive checkbox showed (about 36 s), it hides itself and Send moves up about 90 px, possibly under the visitor's finger. Keep its height until the next submit, or accept it.
+- **A bad token still gets 403,** which no longer stops a bot (it can drop the token) but refuses real visitors when siteverify itself fails (a network error, a timeout or a rotated secret), with nothing logged. Option: treat a siteverify transport error as unverified, or at least log `leads: turnstile rejected` with the error code.
+- **`verified` type:** `LeadDoc.verified` is typed as always present, but older documents lack it. Every reader uses `=== false` today; make it `verified?: boolean` on the stored type so a future `!lead.verified` can't misread old leads.
 - **Recipients form:** the mandated email regex accepts `<`, `>` and `"`. The textareas have no `spellCheck={false}` or raw length cap. A list that canonicalizes to the stored one keeps the raw typed text.
 
 ## Watch
@@ -94,7 +100,7 @@ Plan 5 (leads and alerts) is complete on `plan-5-leads` (`cfbf866..450e3d7`, plu
 - **The unverified limit counts every lead from the connection,** verified or not. A visitor who already sent 2 verified leads can't send a third, unverified one within the hour.
 - **The Turnstile failure panel is hidden,** because the form sends anyway. A visitor who could have passed an interactive retry is sent as unverified.
 - **No `expired-callback`.** Turnstile refreshes on its own, and a 403 remounts the widget.
-- **A Resend 409 counts as sent.** The idempotency key covers the whole email body, so a 409 means this exact email was already accepted.
+- **A Resend 409 counts as sent.** A repeat with the same key returns Resend's first response. Because the key covers the whole email body, a 409 can only mean a request with that key is still in progress. The 50 s idle gate is longer than the 10 s send timeout, so in practice that doesn't happen.
 - **ZAP 90003, no SRI on the Turnstile script.** Cloudflare says to load `api.js` from its exact URL and never proxy or cache it, because it changes with updates, so a pinned hash would break the widget.
 - **ZAP 10054, `CF_AppSession` without SameSite.** This is Cloudflare Access's own CSRF cookie on `/admin`, which Cloudflare's docs list with SameSite `None`.
 - **`readBody` throwing on a broken stream gives 400** (Task 5 ruling). The visitor sees "unavailable" instead of a 5xx being logged.
